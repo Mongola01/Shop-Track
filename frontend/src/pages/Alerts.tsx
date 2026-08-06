@@ -7,7 +7,6 @@ import { config } from '../lib/config';
 import AppLayout from '../components/layout/AppLayout';
 import TopBar from '../components/layout/TopBar';
 import Badge from '../components/ui/Badge';
-import EmptyState from '../components/ui/EmptyState';
 import Spinner from '../components/ui/Spinner';
 
 type AlertTab = 'All' | 'Low Stock' | 'Sales' | 'System';

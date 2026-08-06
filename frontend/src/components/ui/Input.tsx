@@ -32,8 +32,8 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
               'text-heading placeholder:text-dim',
               'focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600',
               'transition-colors duration-100',
-              icon && 'pl-9',
-              rightElement && 'pr-9',
+              icon ? 'pl-9' : '',
+              rightElement ? 'pr-9' : '',
               error && 'border-red-500 focus:border-red-500 focus:ring-red-500',
               className
             )}

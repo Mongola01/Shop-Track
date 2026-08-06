@@ -19,7 +19,6 @@ import Spinner from '../components/ui/Spinner';
 type Tab = 'new-sale' | 'history';
 
 export default function Sales() {
-  const { isAdmin } = useAuth();
   const toast = useToast();
   const [tab, setTab] = useState<Tab>('new-sale');
 

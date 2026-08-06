@@ -11,6 +11,7 @@ import TopBar from '../components/layout/TopBar';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import EmptyState from '../components/ui/EmptyState';
+import Spinner from '../components/ui/Spinner';
 
 function KpiCard({ label, value, sub, icon: Icon, color }: {
   label: string; value: string; sub?: string;

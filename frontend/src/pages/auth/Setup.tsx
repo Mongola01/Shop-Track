@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { ShieldCheck, User, Mail, Lock, Eye, EyeOff, Sun, Moon } from 'lucide-react';
+import { User, Mail, Lock, Eye, EyeOff, Sun, Moon } from 'lucide-react';
 import { authApi } from '../../lib/api/auth';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
