@@ -55,14 +55,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             className={`flex items-center gap-3 px-4 py-3 rounded-xl border backdrop-blur-sm
-              text-sm text-slate-100 shadow-lg toast-enter
+              text-sm text-heading shadow-lg toast-enter
               pointer-events-auto cursor-pointer ${COLORS[t.type]}`}
-            style={{ background: '#1a1d27ee' }}
+            style={{ background: 'var(--toast-bg)' }}
             onClick={() => remove(t.id)}
           >
             {ICONS[t.type]}
             <span className="flex-1">{t.message}</span>
-            <X size={14} className="text-slate-400 shrink-0" />
+            <X size={14} className="text-muted shrink-0" />
           </div>
         ))}
       </div>

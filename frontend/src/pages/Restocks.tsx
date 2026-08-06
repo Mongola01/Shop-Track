@@ -4,12 +4,14 @@ import { restocksApi } from '../lib/api/restocks';
 import { productsApi } from '../lib/api/products';
 import { type Restock, type Product } from '../types';
 import { formatCurrency, formatDateTime, extractItems } from '../lib/utils';
+import { config } from '../lib/config';
 import { useToast } from '../context/ToastContext';
 import AppLayout from '../components/layout/AppLayout';
 import TopBar from '../components/layout/TopBar';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Modal from '../components/ui/Modal';
+import EmptyState from '../components/ui/EmptyState';
 import Spinner from '../components/ui/Spinner';
 
 export default function Restocks() {
@@ -24,7 +26,7 @@ export default function Restocks() {
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   useEffect(() => {
-    Promise.all([restocksApi.getAll(), productsApi.getAll({ limit: 200 })])
+    Promise.all([restocksApi.getAll(), productsApi.getAll({ limit: config.productLimit })])
       .then(([rRes, pRes]) => {
         setRestocks(extractItems<Restock>(rRes));
         setProducts(extractItems<Product>(pRes));
@@ -58,7 +60,7 @@ export default function Restocks() {
     <AppLayout>
       <TopBar
         title="Restocks"
-        subtitle="Track inventory replenishment."
+        subtitle="Track inventory replenishment and incoming stock costs."
         rightElement={
           <Button size="sm" onClick={() => setModalOpen(true)}>
             <Plus size={14} /> Add Restock
@@ -70,10 +72,16 @@ export default function Restocks() {
         {loading ? (
           <div className="flex justify-center py-12"><Spinner size={28} className="text-blue-600 dark:text-blue-400" /></div>
         ) : restocks.length === 0 ? (
-          <div className="text-center py-16 text-muted">
-            <PackagePlus size={36} className="mx-auto mb-3 opacity-40" />
-            <p className="text-xs font-mono uppercase tracking-wider font-semibold">No restock records yet</p>
-          </div>
+          <EmptyState
+            icon={<PackagePlus size={28} />}
+            title="No restock records yet"
+            description="Track inventory replenishment by recording your first restock entry."
+            action={
+              <Button size="sm" onClick={() => setModalOpen(true)}>
+                <Plus size={14} /> Add Restock
+              </Button>
+            }
+          />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {restocks.map((r) => (
@@ -128,7 +136,7 @@ export default function Restocks() {
           <div className="grid grid-cols-2 gap-3">
             <Input label="Quantity" id="restock-qty" type="number" min="1" value={form.quantity}
               onChange={(e) => set('quantity', e.target.value)} required />
-            <Input label="Unit Cost (MWK)" id="restock-cost" type="number" step="0.01" min="0"
+            <Input label={`Unit Cost (${config.currency})`} id="restock-cost" type="number" step="0.01" min="0"
               value={form.unitCost} onChange={(e) => set('unitCost', e.target.value)} placeholder="0.00" />
           </div>
           <div className="flex gap-3 pt-2">

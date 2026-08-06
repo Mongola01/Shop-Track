@@ -1,9 +1,10 @@
 import { formatDistanceToNow, format } from 'date-fns';
+import { config } from './config';
 
 export function formatCurrency(value: string | number): string {
   const num = typeof value === 'string' ? parseFloat(value) : value;
-  if (isNaN(num)) return 'MWK 0.00';
-  return `MWK ${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (isNaN(num)) return `${config.currency} 0.00`;
+  return `${config.currency} ${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export function formatDate(date: string | Date): string {
@@ -28,7 +29,7 @@ export function generateReceiptId(id: number): string {
 
 export function getStockStatus(quantity: number): 'in-stock' | 'low-stock' | 'out-of-stock' {
   if (quantity === 0) return 'out-of-stock';
-  if (quantity <= 5) return 'low-stock';
+  if (quantity <= config.lowStockThreshold) return 'low-stock';
   return 'in-stock';
 }
 

@@ -22,7 +22,7 @@ export default function BottomNav() {
   return (
     <nav
       className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[1024px] z-30 safe-bottom"
-      style={{ background: '#13151f', borderTop: '1px solid rgba(255,255,255,0.07)' }}
+      style={{ backgroundColor: 'var(--bg-surface)', borderTop: '1px solid var(--border-app)' }}
     >
       <div className={cn('grid py-2', items.length === 6 ? 'grid-cols-6' : 'grid-cols-4')}>
         {items.map(({ to, icon: Icon, label }) => (
@@ -31,7 +31,7 @@ export default function BottomNav() {
             to={to}
             className={({ isActive }) => cn(
               'flex flex-col items-center gap-1 py-1.5 px-1 transition-all duration-150',
-              isActive ? 'text-blue-400' : 'text-slate-600 hover:text-slate-400'
+              isActive ? 'text-blue-600 dark:text-blue-400 font-semibold' : 'text-muted hover:text-heading'
             )}
           >
             {({ isActive }) => (

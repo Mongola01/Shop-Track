@@ -3,6 +3,7 @@ import { Search, Plus, Pencil, Trash2, PackageX, X } from 'lucide-react';
 import { productsApi } from '../lib/api/products';
 import { type Product } from '../types';
 import { formatCurrency, getStockStatus, extractItems } from '../lib/utils';
+import { config } from '../lib/config';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import AppLayout from '../components/layout/AppLayout';
@@ -12,6 +13,7 @@ import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Modal from '../components/ui/Modal';
 import ConfirmModal from '../components/ui/ConfirmModal';
+import EmptyState from '../components/ui/EmptyState';
 import Spinner from '../components/ui/Spinner';
 
 const STANDARD_CATEGORIES = ['Electronics', 'Groceries', 'Apparel', 'Office'];
@@ -64,9 +66,9 @@ function ProductForm({ initial, onSave, onClose, loading }: {
         placeholder="e.g. Wireless Mouse"
       />
       <div className="grid grid-cols-2 gap-3">
-        <Input
-          label="Price (MWK)"
-          id="prod-price"
+          <Input
+            label={`Price (${config.currency})`}
+            id="prod-price"
           type="number"
           step="0.01"
           min="0"
@@ -74,9 +76,9 @@ function ProductForm({ initial, onSave, onClose, loading }: {
           onChange={(e) => set('price', e.target.value)}
           required
         />
-        <Input
-          label="Unit Cost (MWK)"
-          id="prod-cost"
+          <Input
+            label={`Unit Cost (${config.currency})`}
+            id="prod-cost"
           type="number"
           step="0.01"
           min="0"
@@ -159,7 +161,7 @@ export default function Products() {
 
   const fetchProducts = useCallback(() => {
     setLoading(true);
-    productsApi.getAll({ limit: 200 })
+    productsApi.getAll({ limit: config.productLimit })
       .then((res) => {
         const items = extractItems<Product>(res);
         setProducts(items);
@@ -246,7 +248,7 @@ export default function Products() {
     <AppLayout>
       <TopBar
         title="Products"
-        subtitle="Manage inventory, prices, and stock levels."
+        subtitle="Manage your inventory, set prices, and monitor stock levels."
         rightElement={isAdmin ? (
           <Button size="sm" onClick={openCreate}>
             <Plus size={14} /> Add Product
@@ -292,12 +294,22 @@ export default function Products() {
             <Spinner size={28} className="text-blue-600 dark:text-blue-400" />
           </div>
         ) : filteredProducts.length === 0 ? (
-          <div className="text-center py-16 text-muted">
-            <PackageX size={36} className="mx-auto mb-3 opacity-40" />
-            <p className="text-xs font-mono uppercase tracking-wider font-semibold">
-              {search ? 'No matching products found' : 'No products found'}
-            </p>
-          </div>
+          <EmptyState
+            icon={<PackageX size={28} />}
+            title="No products found"
+            description={
+              search
+                ? 'Try adjusting your search terms or clearing the filters.'
+                : 'Your inventory is empty. Add your first product to get started.'
+            }
+            action={
+              !search && isAdmin ? (
+                <Button size="sm" onClick={openCreate}>
+                  <Plus size={14} /> Add Product
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {filteredProducts.map((p) => (
@@ -315,7 +327,7 @@ export default function Products() {
                     {p.category ?? 'Uncategorized'} · <span className="text-heading font-bold">{formatCurrency(p.price)}</span>
                   </p>
                   <div className="flex items-center gap-2 mt-1.5">
-                    <Badge variant={stockVariant(p.quantity)}>
+                    <Badge variant={stockVariant(p.quantity)} className={p.quantity > 0 && p.quantity <= 5 ? 'badge-pulse' : ''}>
                       {p.quantity === 0 ? 'Out of stock' : p.quantity <= 5 ? 'Low stock' : `${p.quantity} in stock`}
                     </Badge>
                     {!p.isActive && <Badge variant="default">Inactive</Badge>}

@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { authApi } from '../../lib/api/auth';
 import { useToast } from '../../context/ToastContext';
+import { config } from '../../lib/config';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 
@@ -44,13 +45,13 @@ export default function ResetPassword() {
 
   return (
     <div className="app-shell min-h-dvh flex flex-col items-center justify-center px-6">
-      <div className="w-full">
-        <h1 className="text-2xl font-bold text-slate-100 mb-1">Set new password</h1>
-        <p className="text-sm text-slate-500 mb-6">Choose a strong password for your account.</p>
+      <div className="w-full max-w-[400px]">
+        <h1 className="text-2xl font-bold text-heading mb-1">Set new password</h1>
+        <p className="text-sm text-muted mb-6">Choose a strong password for your account.</p>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input label="New Password" id="new-password" type="password" placeholder="••••••••"
             value={password} onChange={(e) => setPassword(e.target.value)}
-            icon={<Lock size={15} />} required minLength={8} />
+            icon={<Lock size={15} />} required             minLength={config.minPasswordLength} />
           <Input label="Confirm Password" id="confirm-password" type="password" placeholder="••••••••"
             value={confirm} onChange={(e) => setConfirm(e.target.value)}
             icon={<Lock size={15} />} required />

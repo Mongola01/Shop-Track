@@ -5,23 +5,25 @@ import { salesApi } from '../lib/api/sales';
 import { productsApi } from '../lib/api/products';
 import { type Sale, type SalesSummary, type Product } from '../types';
 import { formatCurrency, formatDate, formatTime, generateReceiptId, extractItems } from '../lib/utils';
+import { config } from '../lib/config';
 import AppLayout from '../components/layout/AppLayout';
 import TopBar from '../components/layout/TopBar';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
-import Spinner from '../components/ui/Spinner';
+import EmptyState from '../components/ui/EmptyState';
 
 function KpiCard({ label, value, sub, icon: Icon, color }: {
   label: string; value: string; sub?: string;
   icon: ElementType; color: string;
 }) {
   return (
-    <div className="card-panel p-4 flex flex-col justify-between">
-      <div className="flex items-center justify-between">
+    <div className="card-panel p-4 flex flex-col justify-between relative overflow-hidden">
+      <div className="absolute inset-0 bg-gradient-to-br from-transparent to-[var(--bg-subtle)] opacity-50" />
+      <div className="relative flex items-center justify-between">
         <span className="text-[11px] font-mono text-muted font-semibold uppercase tracking-wider">{label}</span>
         <span className={`p-1.5 rounded-md ${color}`}><Icon size={14} /></span>
       </div>
-      <div className="mt-3">
+      <div className="relative mt-3">
         <p className="text-xl font-bold font-mono text-heading">{value}</p>
         {sub && <p className="text-xs text-muted mt-1 font-medium">{sub}</p>}
       </div>
@@ -39,7 +41,7 @@ export default function Dashboard() {
     Promise.all([
       salesApi.getSummary(),
       salesApi.getAll(),
-      productsApi.getLowStock(5),
+      productsApi.getLowStock(config.lowStockThreshold),
     ]).then(([sumRes, salesRes, stockRes]) => {
       setSummary(sumRes.data);
       const salesItems = extractItems<Sale>(salesRes);
@@ -119,7 +121,10 @@ export default function Dashboard() {
             </Link>
           </div>
           {sales.length === 0 ? (
-            <p className="text-xs text-muted text-center py-8">No sales recorded yet</p>
+            <EmptyState
+              title="No transactions yet"
+              description="Sales will appear here once you start ringing up purchases. Ready to make your first sale?"
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
@@ -164,7 +169,7 @@ export default function Dashboard() {
                   <p className="text-xs text-heading font-semibold">{p.name}</p>
                   <p className="text-[11px] text-muted mt-0.5">{p.category ?? 'Uncategorized'}</p>
                 </div>
-                <Badge variant={p.quantity === 0 ? 'danger' : 'warning'}>
+                <Badge variant={p.quantity === 0 ? 'danger' : 'warning'} className={p.quantity > 0 && p.quantity <= 5 ? 'badge-pulse' : ''}>
                   {p.quantity === 0 ? 'Out of stock' : `${p.quantity} left`}
                 </Badge>
               </div>
@@ -174,6 +179,15 @@ export default function Dashboard() {
                 <RefreshCw size={12} /> Review Reorder List
               </Link>
             </div>
+          </div>
+        )}
+
+        {/* Quick Actions (when no low stock) */}
+        {lowStock.length === 0 && (
+          <div className="card-panel p-4">
+            <p className="text-xs text-muted text-center">
+              All inventory levels are healthy. Keep up the good work.
+            </p>
           </div>
         )}
       </div>

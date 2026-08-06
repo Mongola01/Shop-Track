@@ -4,6 +4,7 @@ import { productsApi } from '../lib/api/products';
 import { salesApi } from '../lib/api/sales';
 import { type Product, type Sale, type CartItem } from '../types';
 import { formatCurrency, formatDateTime, generateReceiptId, extractItems } from '../lib/utils';
+import { config } from '../lib/config';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import AppLayout from '../components/layout/AppLayout';
@@ -12,6 +13,7 @@ import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Modal from '../components/ui/Modal';
 import Badge from '../components/ui/Badge';
+import EmptyState from '../components/ui/EmptyState';
 import Spinner from '../components/ui/Spinner';
 
 type Tab = 'new-sale' | 'history';
@@ -35,7 +37,7 @@ export default function Sales() {
   const [returning, setReturning] = useState(false);
 
   useEffect(() => {
-    productsApi.getAll({ limit: 200 }).then((res) => {
+    productsApi.getAll({ limit: config.productLimit }).then((res) => {
       const items = extractItems<Product>(res);
       setProducts(items.filter((p: Product) => p.isActive && p.quantity > 0));
     });
@@ -75,7 +77,7 @@ export default function Sales() {
   };
 
   const subtotal = cart.reduce((s, i) => s + parseFloat(i.product.price) * i.quantity, 0);
-  const tax = subtotal * 0.05;
+  const tax = subtotal * config.taxRate;
   const total = subtotal + tax;
 
   const handleRecordSale = async () => {
@@ -88,7 +90,7 @@ export default function Sales() {
       toast.success('Sale recorded successfully!');
       setCart([]);
       setSearch('');
-      productsApi.getAll({ limit: 200 }).then((res) => {
+      productsApi.getAll({ limit: config.productLimit }).then((res) => {
         const items = extractItems<Product>(res);
         setProducts(items.filter((p: Product) => p.isActive && p.quantity > 0));
       });
@@ -117,7 +119,7 @@ export default function Sales() {
 
   return (
     <AppLayout>
-      <TopBar title="Sales" subtitle="Record sales and view history." />
+      <TopBar title="Sales" subtitle="Record transactions and review your sales history." />
 
       {/* Tab Bar */}
       <div className="flex px-4 pt-3 gap-2">
@@ -236,7 +238,7 @@ export default function Sales() {
                   <span>Subtotal</span><span>{formatCurrency(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-xs text-muted font-mono">
-                  <span>Tax (5%)</span><span>{formatCurrency(tax)}</span>
+                  <span>Tax ({(config.taxRate * 100).toFixed(0)}%)</span><span>{formatCurrency(tax)}</span>
                 </div>
                 <div className="flex justify-between text-sm font-bold font-mono text-heading mt-1">
                   <span>Total Amount</span><span className="text-[var(--status-success-text)]">{formatCurrency(total)}</span>
@@ -256,10 +258,16 @@ export default function Sales() {
           {loadingSales ? (
             <div className="flex justify-center py-12"><Spinner size={28} className="text-blue-600 dark:text-blue-400" /></div>
           ) : sales.length === 0 ? (
-            <div className="text-center py-16 text-muted">
-              <ReceiptText size={36} className="mx-auto mb-3 opacity-40" />
-              <p className="text-xs font-mono uppercase tracking-wider font-semibold">No sales recorded yet</p>
-            </div>
+            <EmptyState
+              icon={<ReceiptText size={28} />}
+              title="No transactions yet"
+              description="Sales will appear here once you start ringing up purchases. Ready to make your first sale?"
+              action={
+                <Button size="sm" onClick={() => setTab('new-sale')}>
+                  <ShoppingCart size={14} /> Record Sale
+                </Button>
+              }
+            />
           ) : (
             sales.map((sale) => (
               <div

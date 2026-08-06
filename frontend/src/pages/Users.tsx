@@ -3,6 +3,7 @@ import { Plus, Pencil, Trash2, Users2, Search } from 'lucide-react';
 import { usersApi } from '../lib/api/users';
 import { type User } from '../types';
 import { extractItems } from '../lib/utils';
+import { config } from '../lib/config';
 import { useToast } from '../context/ToastContext';
 import AppLayout from '../components/layout/AppLayout';
 import TopBar from '../components/layout/TopBar';
@@ -11,6 +12,7 @@ import Input from '../components/ui/Input';
 import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
 import ConfirmModal from '../components/ui/ConfirmModal';
+import EmptyState from '../components/ui/EmptyState';
 import Spinner from '../components/ui/Spinner';
 
 function UserForm({ initial, onSave, onClose, loading }: {
@@ -21,18 +23,18 @@ function UserForm({ initial, onSave, onClose, loading }: {
     username: initial?.username ?? '',
     email: initial?.email ?? '',
     password: '',
-    role: (initial?.role ?? 'Attendant') as 'Admin' | 'Attendant',
+    role: (initial?.role ?? config.defaultRole) as 'Admin' | 'Attendant',
   });
   const set = (k: string, v: any) => setForm((f) => ({ ...f, [k]: v }));
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); onSave(form); }} className="flex flex-col gap-3">
       <Input label="Full Name" id="user-name" value={form.name} onChange={(e) => set('name', e.target.value)} required />
-      <Input label="Username" id="user-username" value={form.username} onChange={(e) => set('username', e.target.value)} required minLength={8} />
+      <Input label="Username" id="user-username" value={form.username} onChange={(e) => set('username', e.target.value)} required minLength={config.minUsernameLength} />
       <Input label="Email" id="user-email" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} required />
       {!initial?.id && (
         <Input label="Password" id="user-password" type="password" value={form.password}
-          onChange={(e) => set('password', e.target.value)} required minLength={6} />
+          onChange={(e) => set('password', e.target.value)} required minLength={config.minPasswordLength} />
       )}
       <div className="flex flex-col gap-1.5">
         <label className="text-[11px] font-mono font-semibold text-muted uppercase tracking-widest">Role</label>
@@ -104,8 +106,8 @@ export default function Users() {
   return (
     <AppLayout>
       <TopBar
-        title="Staff Management"
-        subtitle="Manage team members and access roles."
+        title="Staff"
+        subtitle="Manage team members, roles, and access permissions."
         rightElement={
           <Button size="sm" onClick={() => { setEditing(null); setModalOpen(true); }}>
             <Plus size={14} /> Add Staff
@@ -125,10 +127,18 @@ export default function Users() {
         {loading ? (
           <div className="flex justify-center py-12"><Spinner size={28} className="text-blue-600 dark:text-blue-400" /></div>
         ) : users.length === 0 ? (
-          <div className="text-center py-16 text-muted">
-            <Users2 size={36} className="mx-auto mb-3 opacity-40" />
-            <p className="text-xs font-mono uppercase tracking-wider font-semibold">No staff members found</p>
-          </div>
+          <EmptyState
+            icon={<Users2 size={28} />}
+            title="No staff members found"
+            description={search ? 'Try a different search term.' : 'Add your first team member to start managing access and roles.'}
+            action={
+              !search ? (
+                <Button size="sm" onClick={() => { setEditing(null); setModalOpen(true); }}>
+                  <Plus size={14} /> Add Staff
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {users.map((u) => (

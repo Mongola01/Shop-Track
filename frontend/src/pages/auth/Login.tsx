@@ -71,6 +71,10 @@ export default function Login() {
 
       {/* Login Card */}
       <div className="w-full max-w-[400px] card-panel p-6 shadow-md">
+        <div className="mb-5">
+          <h2 className="text-base font-bold text-heading tracking-tight">Welcome back</h2>
+          <p className="text-xs text-muted mt-1">Sign in to manage your shop</p>
+        </div>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input
             label="Username or Email"

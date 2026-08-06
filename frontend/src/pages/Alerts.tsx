@@ -3,9 +3,11 @@ import { AlertTriangle, Package, Bell } from 'lucide-react';
 import { productsApi } from '../lib/api/products';
 import { type Product } from '../types';
 import { formatCurrency, formatRelativeTime, extractItems } from '../lib/utils';
+import { config } from '../lib/config';
 import AppLayout from '../components/layout/AppLayout';
 import TopBar from '../components/layout/TopBar';
 import Badge from '../components/ui/Badge';
+import EmptyState from '../components/ui/EmptyState';
 import Spinner from '../components/ui/Spinner';
 
 type AlertTab = 'All' | 'Low Stock' | 'Sales' | 'System';
@@ -26,7 +28,7 @@ export default function Alerts() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    productsApi.getLowStock(5)
+    productsApi.getLowStock(config.lowStockThreshold)
       .then((res) => {
         setLowStock(extractItems<Product>(res));
       })
@@ -54,7 +56,7 @@ export default function Alerts() {
 
   return (
     <AppLayout>
-      <TopBar title="System Alerts" subtitle="Manage notifications and inventory alerts." />
+      <TopBar title="Alerts" subtitle="Monitor inventory warnings and system notifications." />
 
       <div className="px-4 py-4 flex flex-col gap-4">
         {/* Tab Filter */}
@@ -98,7 +100,7 @@ export default function Alerts() {
             <div className="flex justify-center py-8"><Spinner size={24} className="text-blue-600 dark:text-blue-400" /></div>
           ) : filtered.length === 0 ? (
             <p className="text-xs text-muted text-center py-8">
-              {tab === 'Sales' || tab === 'System' ? 'Coming soon' : 'No alerts — all good!'}
+              {tab === 'Sales' || tab === 'System' ? 'More alert types coming soon.' : 'All quiet on the inventory front. Nothing needs your attention right now.'}
             </p>
           ) : (
             filtered.map((alert) => {
@@ -143,7 +145,7 @@ export default function Alerts() {
                   </p>
                 </div>
                 <div className="text-right shrink-0 ml-3">
-                  <Badge variant={p.quantity === 0 ? 'danger' : 'warning'}>
+                  <Badge variant={p.quantity === 0 ? 'danger' : 'warning'} className={p.quantity > 0 && p.quantity <= 5 ? 'badge-pulse' : ''}>
                     {p.quantity === 0 ? 'Out of stock' : `${p.quantity} left`}
                   </Badge>
                   <p className="text-xs font-mono font-bold text-heading mt-1">{formatCurrency(p.price)}</p>

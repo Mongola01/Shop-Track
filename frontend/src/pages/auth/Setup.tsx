@@ -5,6 +5,7 @@ import { authApi } from '../../lib/api/auth';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useTheme } from '../../context/ThemeContext';
+import { config } from '../../lib/config';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Logo from '../../components/ui/Logo';
@@ -31,8 +32,8 @@ export default function Setup() {
       return;
     }
 
-    if (password.length < 6) {
-      toast.error('Password must be at least 6 characters long');
+    if (password.length < config.minPasswordLength) {
+      toast.error(`Password must be at least ${config.minPasswordLength} characters long`);
       return;
     }
 
@@ -93,7 +94,7 @@ export default function Setup() {
             onChange={(e) => setUsername(e.target.value)}
             icon={<User size={15} />}
             required
-            minLength={8}
+            minLength={config.minUsernameLength}
           />
 
           <Input
