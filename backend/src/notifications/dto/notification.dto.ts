@@ -3,11 +3,11 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { NotificationType, NotificationStatus, NotificationChannel } from '@prisma/client';
 
 export class CreateNotificationDto {
-  @ApiProperty({ enum: NotificationType, example: NotificationType.LowStockAlert })
+  @ApiProperty({ enum: NotificationType, example: 'LowStockAlert' })
   @IsEnum(NotificationType)
   type: NotificationType;
 
-  @ApiPropertyOptional({ enum: NotificationStatus, example: NotificationStatus.Pending })
+  @ApiPropertyOptional({ enum: NotificationStatus, example: 'Pending' })
   @IsEnum(NotificationStatus)
   @IsOptional()
   status?: NotificationStatus;
@@ -31,14 +31,14 @@ export class CreateNotificationDto {
   @IsOptional()
   data?: Record<string, any>;
 
-  @ApiPropertyOptional({ enum: NotificationChannel, example: NotificationChannel.Email })
+  @ApiPropertyOptional({ enum: NotificationChannel, example: 'Email' })
   @IsEnum(NotificationChannel)
   @IsOptional()
   channel?: NotificationChannel;
 }
 
 export class UpdateNotificationDto {
-  @ApiPropertyOptional({ enum: NotificationStatus })
+  @ApiPropertyOptional({ enum: NotificationStatus, example: 'Sent' })
   @IsEnum(NotificationStatus)
   @IsOptional()
   status?: NotificationStatus;
@@ -55,17 +55,17 @@ export class UpdateNotificationDto {
 }
 
 export class NotificationFilterDto {
-  @ApiPropertyOptional({ enum: NotificationType })
+  @ApiPropertyOptional({ enum: NotificationType, example: 'LowStockAlert' })
   @IsEnum(NotificationType)
   @IsOptional()
   type?: NotificationType;
 
-  @ApiPropertyOptional({ enum: NotificationStatus })
+  @ApiPropertyOptional({ enum: NotificationStatus, example: 'Pending' })
   @IsEnum(NotificationStatus)
   @IsOptional()
   status?: NotificationStatus;
 
-  @ApiPropertyOptional({ enum: NotificationChannel })
+  @ApiPropertyOptional({ enum: NotificationChannel, example: 'Email' })
   @IsEnum(NotificationChannel)
   @IsOptional()
   channel?: NotificationChannel;
