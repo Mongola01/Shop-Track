@@ -59,26 +59,30 @@ export class SalesService {
         this.logger.warn(
           `Low stock detected for product ${product.name} (ID: ${product.id}), current stock: ${updatedProduct.quantity}`,
         );
-        await this.queuesService.addLowStockAlertJob({
-          productId: product.id,
-          productName: product.name,
-          currentStock: updatedProduct.quantity,
-        });
+        if (process.env.ENABLE_EMAIL !== 'false') {
+          await this.queuesService.addLowStockAlertJob({
+            productId: product.id,
+            productName: product.name,
+            currentStock: updatedProduct.quantity,
+          });
+        }
       }
 
       return sale;
     });
 
-    const admins = await this.cacheService.getAdmins();
-    if (admins.length > 0) {
-      await this.queuesService.addReceiptJob({
-        saleId: savedSale.id,
-        productName: product.name,
-        quantity,
-        totalAmount: Number(savedSale.totalAmount),
-        username: user.username,
-        adminEmails: admins.map((a) => a.email),
-      });
+    if (process.env.ENABLE_EMAIL !== 'false') {
+      const admins = await this.cacheService.getAdmins();
+      if (admins.length > 0) {
+        await this.queuesService.addReceiptJob({
+          saleId: savedSale.id,
+          productName: product.name,
+          quantity,
+          totalAmount: Number(savedSale.totalAmount),
+          username: user.username,
+          adminEmails: admins.map((a) => a.email),
+        });
+      }
     }
 
     return savedSale;

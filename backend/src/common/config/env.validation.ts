@@ -24,6 +24,10 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   REDIS_URL: string;
+
+  @IsString()
+  @IsOptional()
+  ENABLE_EMAIL: string;
 }
 
 export const validate = (config: Record<string, unknown>) => {
