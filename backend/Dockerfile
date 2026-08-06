@@ -1,20 +1,26 @@
+# ── Stage 1: Build ────────────────────────────────────────────────────────────
+# Install ALL deps (including devDependencies) so the `nest` CLI is available.
 FROM node:22-alpine AS builder
 
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm ci --only=production
+RUN npm ci
 
 COPY . .
+RUN npx prisma generate
 RUN npm run build
 
+# ── Stage 2: Production Runtime ───────────────────────────────────────────────
+# Clean install of production-only deps for a lean final image.
 FROM node:22-alpine AS runtime
 
 WORKDIR /app
 
-COPY --from=builder /app/node_modules ./node_modules
+COPY package*.json ./
+RUN npm ci --omit=dev
+
 COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/package*.json ./
 COPY --from=builder /app/prisma ./prisma/
 
 EXPOSE 3000
