@@ -41,7 +41,7 @@ export const validate = (config: Record<string, unknown>) => {
       'JWT_SECRET must be set to a non-default value in production',
     );
   }
-  if (!config.RESEND_API_KEY) {
+  if (!config.RESEND_API_KEY && process.env.ENABLE_EMAIL !== 'false') {
     if (process.env.NODE_ENV === 'production') {
       errors.push('RESEND_API_KEY is required for email delivery in production');
     } else {
