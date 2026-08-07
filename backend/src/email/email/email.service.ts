@@ -12,15 +12,21 @@ interface CircuitBreakerOptions {
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
-  private resend: Resend;
-  private circuitBreaker: CircuitBreaker;
+  private resend: Resend | null = null;
+  private circuitBreaker: CircuitBreaker | null = null;
 
   constructor(private configService: ConfigService) {
-    this.resend = new Resend(this.configService.get<string>('RESEND_API_KEY'));
+    const apiKey = this.configService.get<string>('RESEND_API_KEY');
+    if (!apiKey) {
+      this.logger.warn('RESEND_API_KEY not configured — email sending disabled');
+      return;
+    }
+
+    this.resend = new Resend(apiKey);
 
     this.circuitBreaker = new CircuitBreaker(
       async (params: any) => {
-        return await this.resend.emails.send(params);
+        return await this.resend!.emails.send(params);
       },
       {
         timeout: 10000,
@@ -46,7 +52,16 @@ export class EmailService {
     return this.configService.get<string>('EMAIL_FROM') || 'ShopTrack <onboarding@resend.dev>';
   }
 
+  private ensureReady(): boolean {
+    if (!this.resend || !this.circuitBreaker) {
+      this.logger.warn('Email service not configured — skipping send');
+      return false;
+    }
+    return true;
+  }
+
   async sendEmail(to: string, subject: string, html: string) {
+    if (!this.ensureReady()) return;
     const params = {
       from: this.fromEmail,
       to,
@@ -99,6 +114,7 @@ export class EmailService {
     pdfBuffer: Buffer,
     filename: string,
   ) {
+    if (!this.ensureReady()) return;
     const params = {
       from: this.fromEmail,
       to,
