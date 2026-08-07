@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Queue, Job } from 'bullmq';
 import { RedisService } from '../redis/redis.service';
 
@@ -31,40 +30,53 @@ export interface ReceiptJobData {
 @Injectable()
 export class QueuesService {
   private readonly logger = new Logger(QueuesService.name);
-  private emailQueue: Queue<EmailJobData>;
-  private lowStockQueue: Queue<LowStockAlertJobData>;
-  private receiptQueue: Queue<ReceiptJobData>;
+  private emailQueue: Queue<EmailJobData> | null = null;
+  private lowStockQueue: Queue<LowStockAlertJobData> | null = null;
+  private receiptQueue: Queue<ReceiptJobData> | null = null;
 
-  constructor(private readonly redisService: RedisService, private readonly configService: ConfigService) {
-    const redisClient = this.redisService.getClient();
+  constructor(private readonly redisService: RedisService) {
+    if (!redisService.isEnabled()) {
+      this.logger.warn('Redis not configured — queue processing disabled');
+      return;
+    }
 
-    this.emailQueue = new Queue('email', {
-      connection: redisClient,
-    });
+    try {
+      const redisClient = this.redisService.getClient();
 
-    this.lowStockQueue = new Queue('low-stock-alerts', {
-      connection: redisClient,
-    });
+      this.emailQueue = new Queue('email', {
+        connection: redisClient,
+      });
 
-    this.receiptQueue = new Queue('receipts', {
-      connection: redisClient,
-    });
+      this.lowStockQueue = new Queue('low-stock-alerts', {
+        connection: redisClient,
+      });
+
+      this.receiptQueue = new Queue('receipts', {
+        connection: redisClient,
+      });
+    } catch (err) {
+      this.logger.warn(`Queue initialization failed: ${(err as Error).message}`);
+    }
   }
 
-  get emailQueueRef(): Queue<EmailJobData> {
+  get emailQueueRef(): Queue<EmailJobData> | null {
     return this.emailQueue;
   }
 
-  get lowStockQueueRef(): Queue<LowStockAlertJobData> {
+  get lowStockQueueRef(): Queue<LowStockAlertJobData> | null {
     return this.lowStockQueue;
   }
 
-  get receiptQueueRef(): Queue<ReceiptJobData> {
+  get receiptQueueRef(): Queue<ReceiptJobData> | null {
     return this.receiptQueue;
   }
 
   async addEmailJob(data: EmailJobData, opts: { delay?: number } = {}): Promise<Job> {
     this.logger.debug(`Enqueuing email job to ${data.to}`);
+    if (!this.emailQueue) {
+      this.logger.warn('Email queue not available — job skipped');
+      return Promise.resolve({ id: 'skipped' } as unknown as Job);
+    }
     return this.emailQueue.add('send-email', data, {
       attempts: 3,
       backoff: { type: 'exponential', delay: 5000 },
@@ -76,6 +88,10 @@ export class QueuesService {
 
   async addLowStockAlertJob(data: LowStockAlertJobData): Promise<Job> {
     this.logger.debug(`Enqueuing low-stock alert for product ${data.productId}`);
+    if (!this.lowStockQueue) {
+      this.logger.warn('Low-stock alert queue not available — job skipped');
+      return Promise.resolve({ id: 'skipped' } as unknown as Job);
+    }
     return this.lowStockQueue.add('low-stock-alert', data, {
       attempts: 3,
       backoff: { type: 'exponential', delay: 5000 },
@@ -86,6 +102,10 @@ export class QueuesService {
 
   async addReceiptJob(data: ReceiptJobData): Promise<Job> {
     this.logger.debug(`Enqueuing receipt job for sale ${data.saleId}`);
+    if (!this.receiptQueue) {
+      this.logger.warn('Receipt queue not available — job skipped');
+      return Promise.resolve({ id: 'skipped' } as unknown as Job);
+    }
     return this.receiptQueue.add('generate-receipt', data, {
       attempts: 3,
       backoff: { type: 'exponential', delay: 5000 },

@@ -3,19 +3,14 @@ import { ConfigService } from '@nestjs/config';
 import Redis, { Redis as RedisInstance } from 'ioredis';
 
 @Injectable()
-export class RedisService implements OnModuleInit, OnModuleDestroy {
+export class RedisService implements OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
-  private client: RedisInstance;
+  private client: RedisInstance | null = null;
 
   constructor(private readonly configService: ConfigService) {
     const redisUrl = this.configService.get<string>('REDIS_URL');
     if (!redisUrl) {
       this.logger.warn('REDIS_URL not configured — Redis features disabled');
-      this.client = new Redis('redis://localhost:6379', {
-        maxRetriesPerRequest: null,
-        enableReadyCheck: false,
-        lazyConnect: true,
-      }) as any;
       return;
     }
 
@@ -31,13 +26,17 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  onModuleInit() {}
+  isEnabled(): boolean {
+    return this.client !== null;
+  }
 
   getClient(): RedisInstance {
+    if (!this.client) throw new Error('Redis is not configured — set REDIS_URL to enable');
     return this.client;
   }
 
   async get<T = any>(key: string): Promise<T | null> {
+    if (!this.client) return null;
     const value = await this.client.get(key);
     if (!value) return null;
     try {
@@ -48,6 +47,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   async set<T = any>(key: string, value: T, ttlSeconds?: number): Promise<void> {
+    if (!this.client) return;
     const serialized = typeof value === 'string' ? value : JSON.stringify(value);
     if (ttlSeconds) {
       await this.client.setex(key, ttlSeconds, serialized);
@@ -57,10 +57,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   async del(key: string): Promise<void> {
+    if (!this.client) return;
     await this.client.del(key);
   }
 
   async onModuleDestroy() {
-    await this.client.quit();
+    if (this.client) await this.client.quit();
   }
 }
