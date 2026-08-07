@@ -7,6 +7,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 
+RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+
 COPY . .
 RUN npx prisma generate
 RUN npm run build
@@ -19,6 +21,8 @@ WORKDIR /app
 
 COPY package*.json ./
 RUN npm ci --omit=dev
+
+RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma/

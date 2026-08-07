@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit, Logger, Inject } from '@nestjs/common';
+import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
 import { Worker, QueueEvents, Job } from 'bullmq';
 import { RedisService } from '../redis/redis.service';
 import { EmailService } from '../email/email/email.service';
@@ -8,104 +8,113 @@ import { EmailJobData, LowStockAlertJobData, ReceiptJobData } from './queues.ser
 @Injectable()
 export class EmailWorkerService implements OnModuleInit {
   private readonly logger = new Logger(EmailWorkerService.name);
-  private readonly emailWorker: Worker;
-  private readonly lowStockWorker: Worker;
-  private readonly receiptWorker: Worker;
+  private emailWorker: Worker | null = null;
+  private lowStockWorker: Worker | null = null;
+  private receiptWorker: Worker | null = null;
 
   constructor(
     private readonly redisService: RedisService,
     private readonly emailService: EmailService,
     private readonly pdfService: PdfService,
   ) {
-    const redisClient = redisService.getClient();
+    if (!redisService.isEnabled()) {
+      this.logger.warn('Redis not configured — email workers disabled');
+      return;
+    }
 
-    new QueueEvents('email', { connection: redisClient });
-    new QueueEvents('low-stock-alerts', { connection: redisClient });
-    new QueueEvents('receipts', { connection: redisClient });
+    try {
+      const redisClient = redisService.getClient();
 
-    this.emailWorker = new Worker(
-      'email',
-      async (job: Job<EmailJobData>) => {
-        const data = job.data;
-        this.logger.log(`Processing email job to ${data.to}: ${job.id}`);
+      new QueueEvents('email', { connection: redisClient });
+      new QueueEvents('low-stock-alerts', { connection: redisClient });
+      new QueueEvents('receipts', { connection: redisClient });
 
-        if (data.attachments && data.attachments.length > 0) {
-          await this.emailService.sendEmailWithAttachment(
-            data.to,
-            data.subject,
-            data.html || data.text || '',
-            data.attachments[0].content,
-            data.attachments[0].filename,
+      this.emailWorker = new Worker(
+        'email',
+        async (job: Job<EmailJobData>) => {
+          const data = job.data;
+          this.logger.log(`Processing email job to ${data.to}: ${job.id}`);
+
+          if (data.attachments && data.attachments.length > 0) {
+            await this.emailService.sendEmailWithAttachment(
+              data.to,
+              data.subject,
+              data.html || data.text || '',
+              data.attachments[0].content,
+              data.attachments[0].filename,
+            );
+          } else {
+            await this.emailService.sendEmail(data.to, data.subject, data.html || data.text || '');
+          }
+        },
+        { connection: redisClient },
+      );
+
+      this.lowStockWorker = new Worker(
+        'low-stock-alerts',
+        async (job: Job<LowStockAlertJobData>) => {
+          const { productName, currentStock } = job.data;
+          this.logger.log(`Processing low-stock alert for ${productName}`);
+
+          const admins = await this.redisService.getClient().keys('admins:*');
+          const adminList = await this.redisService.get<Array<{ email: string }>>(
+            'admins:list',
           );
-        } else {
-          await this.emailService.sendEmail(data.to, data.subject, data.html || data.text || '');
-        }
-      },
-      { connection: redisClient },
-    );
 
-    this.lowStockWorker = new Worker(
-      'low-stock-alerts',
-      async (job: Job<LowStockAlertJobData>) => {
-        const { productName, currentStock } = job.data;
-        this.logger.log(`Processing low-stock alert for ${productName}`);
+          if (adminList && adminList.length > 0) {
+            for (const admin of adminList) {
+              await this.emailService.sendLowStockAlert(
+                admin.email,
+                productName,
+                currentStock,
+              );
+            }
+          }
+        },
+        { connection: redisClient },
+      );
 
-        const admins = await this.redisService.getClient().keys('admins:*');
-        const adminList = await this.redisService.get<Array<{ email: string }>>(
-          'admins:list',
-        );
+      this.receiptWorker = new Worker(
+        'receipts',
+        async (job: Job<ReceiptJobData>) => {
+          const { saleId, productName, quantity, totalAmount, username, adminEmails } = job.data;
+          this.logger.log(`Processing receipt for sale ${saleId}`);
 
-        if (adminList && adminList.length > 0) {
-          for (const admin of adminList) {
-            await this.emailService.sendLowStockAlert(
-              admin.email,
-              productName,
-              currentStock,
+          const pdfBuffer = await this.pdfService.generateReceiptPdf(
+            saleId,
+            productName,
+            quantity,
+            totalAmount,
+            username,
+          );
+
+          for (const email of adminEmails) {
+            await this.emailService.sendEmailWithAttachment(
+              email,
+              `Sale Receipt - ID: ${saleId}`,
+              `<p>A new sale was recorded. Please find the receipt attached.</p>`,
+              pdfBuffer,
+              `receipt-${saleId}.pdf`,
             );
           }
-        }
-      },
-      { connection: redisClient },
-    );
+        },
+        { connection: redisClient },
+      );
 
-    this.receiptWorker = new Worker(
-      'receipts',
-      async (job: Job<ReceiptJobData>) => {
-        const { saleId, productName, quantity, totalAmount, username, adminEmails } = job.data;
-        this.logger.log(`Processing receipt for sale ${saleId}`);
+      this.emailWorker.on('failed', (job, err) => {
+        this.logger.error(`Email job ${job?.id} failed: ${err.message}`, err.stack);
+      });
 
-        const pdfBuffer = await this.pdfService.generateReceiptPdf(
-          saleId,
-          productName,
-          quantity,
-          totalAmount,
-          username,
-        );
+      this.lowStockWorker.on('failed', (job, err) => {
+        this.logger.error(`Low-stock alert job ${job?.id} failed: ${err.message}`, err.stack);
+      });
 
-        for (const email of adminEmails) {
-          await this.emailService.sendEmailWithAttachment(
-            email,
-            `Sale Receipt - ID: ${saleId}`,
-            `<p>A new sale was recorded. Please find the receipt attached.</p>`,
-            pdfBuffer,
-            `receipt-${saleId}.pdf`,
-          );
-        }
-      },
-      { connection: redisClient },
-    );
-
-    this.emailWorker.on('failed', (job, err) => {
-      this.logger.error(`Email job ${job?.id} failed: ${err.message}`, err.stack);
-    });
-
-    this.lowStockWorker.on('failed', (job, err) => {
-      this.logger.error(`Low-stock alert job ${job?.id} failed: ${err.message}`, err.stack);
-    });
-
-    this.receiptWorker.on('failed', (job, err) => {
-      this.logger.error(`Receipt job ${job?.id} failed: ${err.message}`, err.stack);
-    });
+      this.receiptWorker.on('failed', (job, err) => {
+        this.logger.error(`Receipt job ${job?.id} failed: ${err.message}`, err.stack);
+      });
+    } catch (err) {
+      this.logger.warn(`Worker initialization failed: ${(err as Error).message}`);
+    }
   }
 
   async onModuleInit() {
