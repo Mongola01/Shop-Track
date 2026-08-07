@@ -1,6 +1,6 @@
 import { IsEnum, IsOptional, IsString, IsInt, IsDateString, IsObject, IsBoolean } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { NotificationType, NotificationStatus, NotificationChannel } from '@prisma/client';
+import { NotificationType, NotificationStatus, NotificationChannel } from '../enums';
 
 export class CreateNotificationDto {
   @ApiProperty({ enum: NotificationType, example: 'LowStockAlert' })

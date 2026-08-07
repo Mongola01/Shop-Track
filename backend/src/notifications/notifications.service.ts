@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { NotificationType, NotificationStatus, NotificationChannel } from '@prisma/client';
+import { NotificationType, NotificationStatus, NotificationChannel } from './enums';
 import { CreateNotificationDto, NotificationFilterDto } from './dto/notification.dto';
 
 @Injectable()
