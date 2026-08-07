@@ -5,7 +5,6 @@ import { salesApi } from '../lib/api/sales';
 import { type Product, type Sale, type CartItem } from '../types';
 import { formatCurrency, formatDateTime, generateReceiptId, extractItems } from '../lib/utils';
 import { config } from '../lib/config';
-import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import AppLayout from '../components/layout/AppLayout';
 import TopBar from '../components/layout/TopBar';
