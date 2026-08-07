@@ -15,12 +15,16 @@ export class CacheService {
 
   async getAdmins(forceRefresh = false): Promise<Array<{ email: string; name: string }>> {
     if (!forceRefresh) {
-      const cached = await this.redisService.get<Array<{ email: string; name: string }>>(
-        this.ADMINS_CACHE_KEY,
-      );
-      if (cached) {
-        this.logger.debug('Cache hit for admins list');
-        return cached;
+      try {
+        const cached = await this.redisService.get<Array<{ email: string; name: string }>>(
+          this.ADMINS_CACHE_KEY,
+        );
+        if (cached) {
+          this.logger.debug('Cache hit for admins list');
+          return cached;
+        }
+      } catch (err) {
+        this.logger.warn('Redis cache read failed, falling back to DB', err?.stack);
       }
     }
 
@@ -30,12 +34,20 @@ export class CacheService {
       select: { email: true, name: true },
     });
 
-    await this.redisService.set(this.ADMINS_CACHE_KEY, admins, this.ADMINS_CACHE_TTL);
+    try {
+      await this.redisService.set(this.ADMINS_CACHE_KEY, admins, this.ADMINS_CACHE_TTL);
+    } catch (err) {
+      this.logger.warn('Redis cache write failed', err?.stack);
+    }
     return admins;
   }
 
   async invalidateAdminsCache(): Promise<void> {
-    await this.redisService.del(this.ADMINS_CACHE_KEY);
-    this.logger.debug('Admins cache invalidated');
+    try {
+      await this.redisService.del(this.ADMINS_CACHE_KEY);
+      this.logger.debug('Admins cache invalidated');
+    } catch (err) {
+      this.logger.warn('Redis cache invalidation failed', err?.stack);
+    }
   }
 }

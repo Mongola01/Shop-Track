@@ -48,9 +48,6 @@ export const validate = (config: Record<string, unknown>) => {
       console.warn('⚠️ RESEND_API_KEY is empty. Outbound emails will be logged locally.');
     }
   }
-  if (!config.REDIS_URL) {
-    errors.push('REDIS_URL is required for queue processing');
-  }
 
   if (errors.length > 0) {
     throw new Error(

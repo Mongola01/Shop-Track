@@ -59,30 +59,38 @@ export class SalesService {
         this.logger.warn(
           `Low stock detected for product ${product.name} (ID: ${product.id}), current stock: ${updatedProduct.quantity}`,
         );
-        if (process.env.ENABLE_EMAIL !== 'false') {
-          await this.queuesService.addLowStockAlertJob({
-            productId: product.id,
-            productName: product.name,
-            currentStock: updatedProduct.quantity,
-          });
+        try {
+          if (process.env.ENABLE_EMAIL !== 'false') {
+            await this.queuesService.addLowStockAlertJob({
+              productId: product.id,
+              productName: product.name,
+              currentStock: updatedProduct.quantity,
+            });
+          }
+        } catch (err) {
+          this.logger.warn(`Low-stock alert queue skipped: ${(err as Error).message}`);
         }
       }
 
       return sale;
     });
 
-    if (process.env.ENABLE_EMAIL !== 'false') {
-      const admins = await this.cacheService.getAdmins();
-      if (admins.length > 0) {
-        await this.queuesService.addReceiptJob({
-          saleId: savedSale.id,
-          productName: product.name,
-          quantity,
-          totalAmount: Number(savedSale.totalAmount),
-          username: user.username,
-          adminEmails: admins.map((a) => a.email),
-        });
+    try {
+      if (process.env.ENABLE_EMAIL !== 'false') {
+        const admins = await this.cacheService.getAdmins();
+        if (admins.length > 0) {
+          await this.queuesService.addReceiptJob({
+            saleId: savedSale.id,
+            productName: product.name,
+            quantity,
+            totalAmount: Number(savedSale.totalAmount),
+            username: user.username,
+            adminEmails: admins.map((a) => a.email),
+          });
+        }
       }
+    } catch (err) {
+      this.logger.warn(`Receipt queue skipped: ${(err as Error).message}`);
     }
 
     return savedSale;

@@ -8,7 +8,17 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   private client: RedisInstance;
 
   constructor(private readonly configService: ConfigService) {
-    const redisUrl = this.configService.get<string>('REDIS_URL') || 'redis://localhost:6379';
+    const redisUrl = this.configService.get<string>('REDIS_URL');
+    if (!redisUrl) {
+      this.logger.warn('REDIS_URL not configured — Redis features disabled');
+      this.client = new Redis('redis://localhost:6379', {
+        maxRetriesPerRequest: null,
+        enableReadyCheck: false,
+        lazyConnect: true,
+      }) as any;
+      return;
+    }
+
     this.client = new Redis(redisUrl, {
       maxRetriesPerRequest: null,
       enableReadyCheck: false,
