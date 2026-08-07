@@ -11,7 +11,6 @@ RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists
 
 COPY . .
 RUN npx prisma generate
-RUN npx prisma migrate deploy
 RUN npm run build
 
 # ── Stage 2: Production Runtime ───────────────────────────────────────────────
@@ -27,8 +26,10 @@ RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma/
-RUN npx prisma generate
+COPY entrypoint.sh /app/entrypoint.sh
+
+RUN chmod +x /app/entrypoint.sh
 
 EXPOSE 3000
 
-CMD ["node", "dist/src/main"]
+CMD ["/app/entrypoint.sh"]
