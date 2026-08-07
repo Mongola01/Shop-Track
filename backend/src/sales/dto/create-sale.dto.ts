@@ -8,7 +8,7 @@ export class CreateSaleDto {
   })
   @IsNumber()
   @IsInt()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Product is required' })
   productId: number;
 
   @ApiProperty({
@@ -17,7 +17,7 @@ export class CreateSaleDto {
   })
   @IsNumber()
   @IsInt()
-  @IsNotEmpty()
-  @Min(1)
+  @IsNotEmpty({ message: 'Quantity is required' })
+  @Min(1, { message: 'Quantity must be at least 1' })
   quantity: number;
 }

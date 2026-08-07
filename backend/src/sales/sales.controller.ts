@@ -13,6 +13,7 @@ import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiBody } from '@nestjs/swagger';
 import { SalesService } from './sales.service';
 import { CreateReturnDto } from './dto/create-return.dto';
+import { CreateSaleDto } from './dto/create-sale.dto';
 
 @ApiTags('sales')
 @ApiBearerAuth()
@@ -23,10 +24,8 @@ export class SalesController {
 
   @Post()
   @ApiOperation({ summary: 'Record a new sale' })
-  recordSale(
-    @Req() req,
-    @Body() body: { productId: number; quantity: number },
-  ) {
+  @ApiBody({ type: CreateSaleDto })
+  recordSale(@Req() req, @Body() body: CreateSaleDto) {
     return this.salesService.recordSale(req.user, body.productId, body.quantity);
   }
 

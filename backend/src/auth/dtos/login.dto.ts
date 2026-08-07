@@ -6,14 +6,14 @@ export class loginDto {
     //USERNAME
     @ApiProperty({ example: 'administrator_user', description: 'The unique username or email of the account' })
     @IsString()
-    @IsNotEmpty({ message: 'Enter a username or email' })
-    @MinLength(3, { message: 'Username must be at least 3 characters long' })
+    @IsNotEmpty({ message: 'Username or email is required' })
+    @MinLength(3, { message: 'Username or email is too short' })
     username: string;
 
     //PASSWORD
     @ApiProperty({ example: 'strong_password_123', description: 'The password for the account' })
     @IsString()
-    @IsNotEmpty({ message: 'Enter a password' })
-    @MinLength(6, { message: 'Password must be at least 6 characters long' })
+    @IsNotEmpty({ message: 'Password is required' })
+    @MinLength(6, { message: 'Password must be at least 6 characters' })
     password: string;
 }

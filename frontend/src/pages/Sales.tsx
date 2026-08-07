@@ -79,7 +79,10 @@ export default function Sales() {
   const total = subtotal + tax;
 
   const handleRecordSale = async () => {
-    if (cart.length === 0) return;
+    if (cart.length === 0) {
+      toast.error('Cart is empty — add items before recording a sale');
+      return;
+    }
     setSubmitting(true);
     try {
       for (const item of cart) {

@@ -25,16 +25,35 @@ function UserForm({ initial, onSave, onClose, loading }: {
     password: '',
     role: (initial?.role ?? config.defaultRole) as 'Admin' | 'Attendant',
   });
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const set = (k: string, v: any) => setForm((f) => ({ ...f, [k]: v }));
 
+  const validate = () => {
+    const next: Record<string, string> = {};
+    if (!form.name.trim()) next.name = 'Full name is required';
+    if (!form.username.trim()) next.username = 'Username is required';
+    else if (form.username.length < config.minUsernameLength) next.username = `Username must be at least ${config.minUsernameLength} characters`;
+    if (!form.email.trim()) next.email = 'Email is required';
+    if (!initial?.id && !form.password) next.password = 'Password is required';
+    else if (!initial?.id && form.password.length < config.minPasswordLength) next.password = `Password must be at least ${config.minPasswordLength} characters`;
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validate()) return;
+    onSave(form);
+  };
+
   return (
-    <form onSubmit={(e) => { e.preventDefault(); onSave(form); }} className="flex flex-col gap-3">
-      <Input label="Full Name" id="user-name" value={form.name} onChange={(e) => set('name', e.target.value)} required />
-      <Input label="Username" id="user-username" value={form.username} onChange={(e) => set('username', e.target.value)} required minLength={config.minUsernameLength} />
-      <Input label="Email" id="user-email" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} required />
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+      <Input label="Full Name" id="user-name" value={form.name} onChange={(e) => set('name', e.target.value)} error={errors.name} required />
+      <Input label="Username" id="user-username" value={form.username} onChange={(e) => set('username', e.target.value)} error={errors.username} required minLength={config.minUsernameLength} />
+      <Input label="Email" id="user-email" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} error={errors.email} required />
       {!initial?.id && (
         <Input label="Password" id="user-password" type="password" value={form.password}
-          onChange={(e) => set('password', e.target.value)} required minLength={config.minPasswordLength} />
+          onChange={(e) => set('password', e.target.value)} error={errors.password} required minLength={config.minPasswordLength} />
       )}
       <div className="flex flex-col gap-1.5">
         <label className="text-[11px] font-mono font-semibold text-muted uppercase tracking-widest">Role</label>

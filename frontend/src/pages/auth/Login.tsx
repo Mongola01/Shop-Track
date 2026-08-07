@@ -20,6 +20,7 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
 
   // Check if system requires initial admin setup
   useEffect(() => {
@@ -32,14 +33,23 @@ export default function Login() {
     });
   }, [navigate]);
 
+  const validate = () => {
+    const next: typeof errors = {};
+    if (!email.trim()) next.email = 'Email or username is required';
+    if (!password) next.password = 'Password is required';
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!validate()) return;
     setLoading(true);
     try {
       const res = await authApi.login(email, password);
-      const { access_token, user } = res.data;
-      login(access_token, user);
+      const { access_token, refresh_token, user } = res.data;
+      login(access_token, refresh_token, user);
       toast.success(`Welcome back, ${user.username}!`);
       navigate('/dashboard');
     } catch (err: any) {
@@ -84,6 +94,7 @@ export default function Login() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             icon={<Mail size={15} />}
+            error={errors.email}
             required
             autoComplete="email"
           />
@@ -100,6 +111,7 @@ export default function Login() {
                 {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
               </button>
             }
+            error={errors.password}
             required
             autoComplete="current-password"
           />

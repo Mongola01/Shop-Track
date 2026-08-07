@@ -7,12 +7,12 @@ export class UpdateUserDto {
 
     @IsOptional()
     @IsString()
-    @MinLength(10)
+    @MinLength(8, { message: 'Username must be at least 8 characters' })
     username?: string;
 
     @IsOptional()
     @IsString()
-    @MinLength(8)  // Removed @IsNotEmpty() because @MinLength(8) already ensures not empty if present
+    @MinLength(8, { message: 'Password must be at least 8 characters' })
     password?: string;
 
     @IsOptional()

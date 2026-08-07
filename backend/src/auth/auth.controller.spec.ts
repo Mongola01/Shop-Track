@@ -56,7 +56,8 @@ describe('AuthController', () => {
     const dto = { name: 'Admin', username: 'adminuser', email: 'a@b.com', password: 'pass1234' };
     authService.setup.mockResolvedValue({ message: 'Admin account created successfully' });
 
-    const result = await controller.setup(dto);
+    const mockRes = { cookie: jest.fn() } as any;
+    const result = await controller.setup(dto, mockRes);
 
     expect(result).toEqual({ message: 'Admin account created successfully' });
   });
@@ -65,7 +66,8 @@ describe('AuthController', () => {
     const dto = { username: 'adminuser', password: 'pass1234' };
     authService.login.mockResolvedValue({ access_token: 'token' });
 
-    const result = await controller.login(dto);
+    const mockRes = { cookie: jest.fn() } as any;
+    const result = await controller.login(dto, mockRes);
 
     expect(result).toEqual({ access_token: 'token' });
   });

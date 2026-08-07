@@ -36,11 +36,25 @@ function ProductForm({ initial, onSave, onClose, loading }: {
     categorySelect: isInitialCustom ? 'Other' : (initialCategory || ''),
     customCategory: isInitialCustom ? initialCategory : '',
   });
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   const set = (k: string, v: any) => setForm((f) => ({ ...f, [k]: v }));
 
+  const validate = () => {
+    const next: Record<string, string> = {};
+    if (!form.name.trim()) next.name = 'Product name is required';
+    if (form.price === '' || form.price === null || form.price === undefined) next.price = 'Price is required';
+    else if (parseFloat(String(form.price)) < 0) next.price = 'Price cannot be negative';
+    if (form.quantity === null || form.quantity === undefined || Number.isNaN(Number(form.quantity))) next.quantity = 'Quantity is required';
+    else if (Number(form.quantity) < 0) next.quantity = 'Quantity cannot be negative';
+    if (form.categorySelect === 'Other' && !form.customCategory.trim()) next.customCategory = 'Custom category is required';
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validate()) return;
     const finalCategory = form.categorySelect === 'Other'
       ? (form.customCategory.trim() || 'Other')
       : form.categorySelect;
@@ -62,6 +76,7 @@ function ProductForm({ initial, onSave, onClose, loading }: {
         id="prod-name"
         value={form.name}
         onChange={(e) => set('name', e.target.value)}
+        error={errors.name}
         required
         placeholder="e.g. Wireless Mouse"
       />
@@ -74,6 +89,7 @@ function ProductForm({ initial, onSave, onClose, loading }: {
           min="0"
           value={form.price}
           onChange={(e) => set('price', e.target.value)}
+          error={errors.price}
           required
         />
           <Input
@@ -94,6 +110,7 @@ function ProductForm({ initial, onSave, onClose, loading }: {
           min="0"
           value={form.quantity}
           onChange={(e) => set('quantity', Number(e.target.value))}
+          error={errors.quantity}
           required
         />
         <div className="flex flex-col gap-1.5">

@@ -17,10 +17,21 @@ export default function ResetPassword() {
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [errors, setErrors] = useState<{ password?: string; confirm?: string }>({});
+
+  const validate = () => {
+    const next: typeof errors = {};
+    if (!password) next.password = 'New password is required';
+    else if (password.length < config.minPasswordLength) next.password = `Password must be at least ${config.minPasswordLength} characters`;
+    if (!confirm) next.confirm = 'Please confirm your password';
+    else if (password !== confirm) next.confirm = 'Passwords do not match';
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password !== confirm) { setError('Passwords do not match'); return; }
+    if (!validate()) return;
     setError('');
     setLoading(true);
     try {
@@ -51,10 +62,10 @@ export default function ResetPassword() {
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input label="New Password" id="new-password" type="password" placeholder="••••••••"
             value={password} onChange={(e) => setPassword(e.target.value)}
-            icon={<Lock size={15} />} required             minLength={config.minPasswordLength} />
+            icon={<Lock size={15} />} error={errors.password} required minLength={config.minPasswordLength} />
           <Input label="Confirm Password" id="confirm-password" type="password" placeholder="••••••••"
             value={confirm} onChange={(e) => setConfirm(e.target.value)}
-            icon={<Lock size={15} />} required />
+            icon={<Lock size={15} />} error={errors.confirm} required />
           {error && <p className="text-sm text-red-400">{error}</p>}
           <Button type="submit" fullWidth size="lg" loading={loading}>Reset password</Button>
         </form>

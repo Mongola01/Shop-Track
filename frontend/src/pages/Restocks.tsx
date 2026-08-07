@@ -22,8 +22,18 @@ export default function Restocks() {
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ productId: '', quantity: '', unitCost: '' });
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  const validate = () => {
+    const next: Record<string, string> = {};
+    if (!form.productId) next.productId = 'Select a product';
+    if (!form.quantity || Number(form.quantity) < 1) next.quantity = 'Quantity must be at least 1';
+    if (form.unitCost && Number(form.unitCost) < 0) next.unitCost = 'Unit cost cannot be negative';
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
 
   useEffect(() => {
     Promise.all([restocksApi.getAll(), productsApi.getAll({ limit: config.productLimit })])
@@ -36,6 +46,7 @@ export default function Restocks() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validate()) return;
     setSaving(true);
     try {
       await restocksApi.create({
@@ -133,11 +144,26 @@ export default function Restocks() {
               ))}
             </select>
           </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[11px] font-mono font-semibold text-muted uppercase tracking-widest">Product</label>
+            <select
+              value={form.productId}
+              onChange={(e) => set('productId', e.target.value)}
+              required
+              className={`w-full bg-[var(--bg-surface)] border rounded-md px-3.5 py-2 text-sm text-heading min-h-[40px] focus:outline-none focus:ring-1 transition-colors ${errors.productId ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-[var(--border-app)] focus:border-blue-600 focus:ring-blue-600'}`}
+            >
+              <option value="">Select product...</option>
+              {products.map((p) => (
+                <option key={p.id} value={p.id}>{p.name} (stock: {p.quantity})</option>
+              ))}
+            </select>
+            {errors.productId && <p className="text-xs text-red-600 dark:text-red-400 font-medium">{errors.productId}</p>}
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <Input label="Quantity" id="restock-qty" type="number" min="1" value={form.quantity}
-              onChange={(e) => set('quantity', e.target.value)} required />
+              onChange={(e) => set('quantity', e.target.value)} error={errors.quantity} required />
             <Input label={`Unit Cost (${config.currency})`} id="restock-cost" type="number" step="0.01" min="0"
-              value={form.unitCost} onChange={(e) => set('unitCost', e.target.value)} placeholder="0.00" />
+              value={form.unitCost} onChange={(e) => set('unitCost', e.target.value)} placeholder="0.00" error={errors.unitCost} />
           </div>
           <div className="flex gap-3 pt-2">
             <Button type="button" variant="secondary" fullWidth onClick={() => setModalOpen(false)}>Cancel</Button>

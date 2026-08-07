@@ -23,30 +23,31 @@ export default function Setup() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const validate = () => {
+    const next: Record<string, string> = {};
+    if (!name.trim()) next.name = 'Full name is required';
+    if (!username.trim()) next.username = 'Username is required';
+    else if (username.length < config.minUsernameLength) next.username = `Username must be at least ${config.minUsernameLength} characters`;
+    if (!email.trim()) next.email = 'Email is required';
+    if (!password) next.password = 'Password is required';
+    else if (password.length < config.minPasswordLength) next.password = `Password must be at least ${config.minPasswordLength} characters`;
+    if (password !== confirmPassword) next.confirmPassword = 'Passwords do not match';
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (password !== confirmPassword) {
-      toast.error('Passwords do not match');
-      return;
-    }
-
-    if (password.length < config.minPasswordLength) {
-      toast.error(`Password must be at least ${config.minPasswordLength} characters long`);
-      return;
-    }
-
+    if (!validate()) return;
     setLoading(true);
 
     try {
-      await authApi.setup({ name, username, email, password });
-      toast.success('Admin account created! Logging in...');
-
-      const loginRes = await authApi.login(email, password);
-      const { access_token, user } = loginRes.data;
-      login(access_token, user);
-
+      const res = await authApi.setup({ name, username, email, password });
+      const { access_token, refresh_token, user } = res.data;
+      login(access_token, refresh_token, user);
+      toast.success('Admin account created!');
       navigate('/dashboard');
     } catch (err: any) {
       const msg = err.response?.data?.message || 'Failed to complete initial setup';
@@ -84,6 +85,7 @@ export default function Setup() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             icon={<User size={15} />}
+            error={errors.name}
             required
           />
 
@@ -93,6 +95,7 @@ export default function Setup() {
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             icon={<User size={15} />}
+            error={errors.username}
             required
             minLength={config.minUsernameLength}
           />
@@ -104,6 +107,7 @@ export default function Setup() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             icon={<Mail size={15} />}
+            error={errors.email}
             required
           />
 
@@ -123,6 +127,7 @@ export default function Setup() {
                 {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
               </button>
             }
+            error={errors.password}
             required
           />
 
@@ -133,6 +138,7 @@ export default function Setup() {
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             icon={<Lock size={15} />}
+            error={errors.confirmPassword}
             required
           />
 

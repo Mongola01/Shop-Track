@@ -2,6 +2,7 @@ import {
   Injectable,
   BadRequestException,
   UnauthorizedException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { UsersService } from 'src/users/users.service';
 import { JwtService } from '@nestjs/jwt';
@@ -21,8 +22,6 @@ export class AuthService {
     private readonly prisma: PrismaService,
   ) {}
 
-  // ─── STATUS CHECK ────────────────────────────────────────────────────────────
-
   async status() {
     const adminCount = await this.prisma.user.count({
       where: { role: 'Admin' },
@@ -38,8 +37,6 @@ export class AuthService {
     };
   }
 
-  // ─── FIRST TIME SETUP ────────────────────────────────────────────────────────
-
   async setup(createAdminDto: createAdminDto) {
     const adminExists = await this.prisma.user.count({
       where: { role: 'Admin' },
@@ -49,7 +46,7 @@ export class AuthService {
       throw new BadRequestException('Admin already exists');
     }
 
-    await this.usersService.createUser(
+    const user = await this.usersService.createUser(
       createAdminDto.name,
       createAdminDto.username,
       createAdminDto.password,
@@ -57,10 +54,20 @@ export class AuthService {
       'Admin',
     );
 
-    return { message: 'Admin account created successfully' };
-  }
+    const tokens = await this.issueTokens(user.id, user.username, user.role);
 
-  // ─── LOGIN ───────────────────────────────────────────────────────────────────
+    return {
+      message: 'Admin account created successfully',
+      access_token: tokens.access_token,
+      refresh_token: tokens.refresh_token,
+      user: {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        role: user.role,
+      },
+    };
+  }
 
   async login(loginDto: loginDto) {
     if (!loginDto.username || !loginDto.password) {
@@ -85,16 +92,11 @@ export class AuthService {
       throw new UnauthorizedException('Invalid username or password');
     }
 
-    const payload = {
-      sub: user.id,
-      username: user.username,
-      role: user.role,
-    };
-
-    const access_token = await this.jwtService.signAsync(payload);
+    const tokens = await this.issueTokens(user.id, user.username, user.role);
 
     return {
-      access_token,
+      access_token: tokens.access_token,
+      refresh_token: tokens.refresh_token,
       user: {
         id: user.id,
         username: user.username,
@@ -104,12 +106,43 @@ export class AuthService {
     };
   }
 
-  // ─── FORGOT PASSWORD ─────────────────────────────────────────────────────────
+  async refreshToken(refreshToken: string) {
+    try {
+      const payload = await this.jwtService.verifyAsync(refreshToken, {
+        secret: process.env.JWT_SECRET!,
+      });
+
+      if (payload.type !== 'refresh') {
+        throw new ForbiddenException('Invalid token type');
+      }
+
+      const user = await this.prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: { id: true, username: true, role: true },
+      });
+
+      if (!user) {
+        throw new ForbiddenException('Token has been revoked');
+      }
+
+      const tokens = await this.issueTokens(user.id, user.username, user.role);
+
+      return {
+        access_token: tokens.access_token,
+        refresh_token: tokens.refresh_token,
+      };
+    } catch {
+      throw new ForbiddenException('Invalid or expired refresh token');
+    }
+  }
+
+  async logout() {
+    return { message: 'Logged out successfully' };
+  }
 
   async forgotPassword(email: string) {
     const user = await this.usersService.findByEmail(email);
 
-    // Return same message whether email exists or not — prevents user enumeration
     if (!user) {
       return {
         message:
@@ -119,7 +152,7 @@ export class AuthService {
 
     const rawToken = crypto.randomBytes(24).toString('hex');
     const hashedToken = await bcrypt.hash(rawToken, 10);
-    const expiry = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+    const expiry = new Date(Date.now() + 60 * 60 * 1000);
 
     await this.usersService.saveResetToken(user.id, hashedToken, expiry);
 
@@ -144,11 +177,7 @@ This token expires in 1 hour. If you did not request this, please ignore this em
     return { message: 'If that email exists in our system, a reset token has been sent.' };
   }
 
-  // ─── RESET PASSWORD ──────────────────────────────────────────────────────────
-
   async resetPassword(token: string, newPassword: string) {
-    // Find user by token expiry still valid — then validate hash
-    // This avoids scanning all users (O(n)); we fetch only users with a non-expired token
     const candidates = await this.prisma.user.findMany({
       where: {
         resetToken: { not: null },
@@ -178,5 +207,20 @@ This token expires in 1 hour. If you did not request this, please ignore this em
       message:
         'Password reset successfully. You can now login with your new password.',
     };
+  }
+
+  private async issueTokens(userId: number, username: string, role: string) {
+    const payload = {
+      sub: userId,
+      username,
+      role,
+    };
+
+    const [access_token, refresh_token] = await Promise.all([
+      this.jwtService.signAsync(payload, { expiresIn: '30ms' }),
+      this.jwtService.signAsync({ ...payload, type: 'refresh' }, { expiresIn: '7d' }),
+    ]);
+
+    return { access_token, refresh_token };
   }
 }
