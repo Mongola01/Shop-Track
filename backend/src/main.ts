@@ -31,6 +31,7 @@ async function bootstrap() {
     .addTag('products', 'Inventory & Product Catalog')
     .addTag('sales', 'Sales Tracking & Summaries')
     .addTag('restocks', 'Inventory Restocking & Cost Tracking')
+    .addTag('settings', 'Business settings and configuration')
     .addTag('health', 'System Health Check')
     .addBearerAuth()
     .build();

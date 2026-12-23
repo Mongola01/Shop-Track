@@ -5,6 +5,7 @@ import { PdfService } from 'src/pdf/pdf.service';
 import { EmailService } from 'src/email/email/email.service';
 import { QueuesService } from 'src/queues/queues.service';
 import { CacheService } from 'src/cache/cache.service';
+import { SettingsService } from 'src/settings/settings.service';
 import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { Decimal } from '@prisma/client/runtime/library';
 
@@ -12,16 +13,39 @@ describe('SalesService', () => {
   let service: SalesService;
   let prisma: {
     product: { findUnique: jest.Mock; update: jest.Mock; findMany: jest.Mock };
-    sale: { create: jest.Mock; findMany: jest.Mock; findUnique: jest.Mock; delete: jest.Mock; aggregate: jest.Mock; groupBy: jest.Mock };
+    sale: {
+      create: jest.Mock;
+      findMany: jest.Mock;
+      findUnique: jest.Mock;
+      delete: jest.Mock;
+      aggregate: jest.Mock;
+      groupBy: jest.Mock;
+    };
     user: { findMany: jest.Mock };
     $transaction: jest.Mock;
   };
   let pdf: { generateReceiptPdf: jest.Mock };
-  let email: { sendEmailWithAttachment: jest.Mock; sendLowStockAlert: jest.Mock; sendEmail: jest.Mock };
-  let queues: { addLowStockAlertJob: jest.Mock; addReceiptJob: jest.Mock; addEmailJob: jest.Mock };
+  let email: {
+    sendEmailWithAttachment: jest.Mock;
+    sendLowStockAlert: jest.Mock;
+    sendEmail: jest.Mock;
+  };
+  let queues: {
+    addLowStockAlertJob: jest.Mock;
+    addReceiptJob: jest.Mock;
+    addEmailJob: jest.Mock;
+  };
   let cache: { getAdmins: jest.Mock; invalidateAdminsCache: jest.Mock };
+  let settingsService: {
+    getSettings: jest.Mock;
+    getBusinessDayRange: jest.Mock;
+  };
 
-  const mockUser = { id: 1, username: 'adminMaster', role: 'Attendant' as const } as any;
+  const mockUser = {
+    id: 1,
+    username: 'adminMaster',
+    role: 'Attendant' as const,
+  } as any;
   const mockProduct = {
     id: 1,
     name: 'Premium Keyboard',
@@ -73,6 +97,31 @@ describe('SalesService', () => {
       getAdmins: jest.fn().mockResolvedValue([]),
       invalidateAdminsCache: jest.fn(),
     };
+    settingsService = {
+      getSettings: jest.fn().mockResolvedValue({
+        businessName: 'ShopTrack',
+        address: '',
+        phone: '',
+        email: '',
+        currencyCode: 'MWK',
+        currencySymbol: 'MK',
+        decimalPlaces: 2,
+        timeZone: 'Africa/Blantyre',
+        receiptHeader: '',
+        receiptFooter: '',
+        taxEnabled: false,
+        defaultTaxRate: new Decimal(0),
+        pricesIncludeTax: false,
+        defaultReorderLevel: 5,
+        allowNegativeStock: false,
+        costingMethod: 'LastPurchase',
+        acceptedPaymentMethods: ['Cash', 'Mobile Money'],
+      }),
+      getBusinessDayRange: jest.fn().mockReturnValue({
+        start: new Date(),
+        end: new Date(),
+      }),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -82,6 +131,7 @@ describe('SalesService', () => {
         { provide: EmailService, useValue: email },
         { provide: QueuesService, useValue: queues },
         { provide: CacheService, useValue: cache },
+        { provide: SettingsService, useValue: settingsService },
       ],
     }).compile();
 
@@ -93,7 +143,7 @@ describe('SalesService', () => {
       prisma.product.findUnique.mockResolvedValue(null);
 
       await expect(
-        service.recordSale(mockUser, 999, 2),
+        service.recordSale(mockUser, { productId: 999, quantity: 2 }),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -104,7 +154,7 @@ describe('SalesService', () => {
       });
 
       await expect(
-        service.recordSale(mockUser, 1, 2),
+        service.recordSale(mockUser, { productId: 1, quantity: 2 }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -131,13 +181,66 @@ describe('SalesService', () => {
       prisma.user.findMany.mockResolvedValue([]);
       cache.getAdmins.mockResolvedValue([]);
 
-      const result = await service.recordSale(mockUser, 1, 2);
+      const result = await service.recordSale(mockUser, {
+        productId: 1,
+        quantity: 2,
+      });
 
       expect(prisma.product.findUnique).toHaveBeenCalledWith({
         where: { id: 1 },
       });
       expect(prisma.sale.create).toHaveBeenCalled();
+      expect(prisma.sale.create.mock.calls[0][0].data.settingsSnapshot).toEqual(
+        expect.objectContaining({
+          currencyCode: 'MWK',
+          timeZone: 'Africa/Blantyre',
+        }),
+      );
       expect(result).toEqual(savedSale);
+    });
+
+    it('applies configured tax and records the payment and settings snapshot', async () => {
+      prisma.$transaction.mockImplementation(async (callback) =>
+        callback(prisma),
+      );
+      prisma.product.findUnique.mockResolvedValue(mockProduct);
+      prisma.product.update.mockResolvedValue({
+        ...mockProduct,
+        quantity: 9,
+      });
+      prisma.sale.create.mockImplementation(({ data }) =>
+        Promise.resolve({
+          ...data,
+          id: 8,
+          createdAt: new Date(),
+          product: mockProduct,
+          soldBy: mockUser,
+        }),
+      );
+      settingsService.getSettings.mockResolvedValue({
+        ...(await settingsService.getSettings()),
+        taxEnabled: true,
+        defaultTaxRate: new Decimal(16.5),
+      });
+
+      await service.recordSale(mockUser, {
+        productId: 1,
+        quantity: 1,
+        paymentMethod: 'Mobile Money',
+      });
+
+      expect(prisma.sale.create.mock.calls[0][0].data).toEqual(
+        expect.objectContaining({
+          totalAmount: 40775,
+          taxRate: 16.5,
+          taxAmount: 5775,
+          paymentMethod: 'Mobile Money',
+          settingsSnapshot: expect.objectContaining({
+            taxEnabled: true,
+            taxRate: 16.5,
+          }),
+        }),
+      );
     });
 
     it('should trigger low stock alert when quantity <= 5', async () => {
@@ -167,14 +270,16 @@ describe('SalesService', () => {
             create: jest.fn().mockResolvedValue(savedSale),
           },
           user: {
-            findMany: jest.fn().mockResolvedValue([{ email: 'admin@test.com' }]),
+            findMany: jest
+              .fn()
+              .mockResolvedValue([{ email: 'admin@test.com' }]),
           },
         };
         return cb(tx);
       });
       prisma.product.findUnique.mockResolvedValue(lowStockProduct);
 
-      await service.recordSale(mockUser, 1, 2);
+      await service.recordSale(mockUser, { productId: 1, quantity: 2 });
 
       expect(queues.addLowStockAlertJob).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -249,9 +354,9 @@ describe('SalesService', () => {
     it('should throw NotFoundException if sale not found', async () => {
       prisma.sale.findUnique.mockResolvedValue(null);
 
-      await expect(
-        service.returnSale(mockUser, 999, {}),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.returnSale(mockUser, 999, {})).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('should throw BadRequestException if sale already returned', async () => {
@@ -263,23 +368,29 @@ describe('SalesService', () => {
         totalAmount: new Decimal(70000),
         product: mockProduct,
         soldBy: mockUser,
+        createdAt: new Date(),
         returnedAt: new Date(),
       };
 
       prisma.sale.findUnique.mockResolvedValue(returnedSale);
 
-      await expect(
-        service.returnSale(mockUser, 1, {}),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.returnSale(mockUser, 1, {})).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('should deny access for attendant viewing others returns', async () => {
-      const attendant = { id: 2, username: 'attendant', role: 'Attendant' as const } as any;
+      const attendant = {
+        id: 2,
+        username: 'attendant',
+        role: 'Attendant' as const,
+      } as any;
       const saleFromOther = {
         id: 1,
         productId: 1,
         soldById: 99,
         quantity: 2,
+        createdAt: new Date(),
         totalAmount: new Decimal(70000),
         product: mockProduct,
         soldBy: { name: 'Other' },
@@ -288,9 +399,9 @@ describe('SalesService', () => {
 
       prisma.sale.findUnique.mockResolvedValue(saleFromOther);
 
-      await expect(
-        service.returnSale(attendant, 1, {}),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.returnSale(attendant, 1, {})).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('should restore stock and mark sale as returned via transaction', async () => {
@@ -299,6 +410,7 @@ describe('SalesService', () => {
         productId: 5,
         soldById: 1,
         quantity: 3,
+        createdAt: new Date(),
         totalAmount: new Decimal(90000),
         product: mockProduct,
         soldBy: { name: 'Admin' },
@@ -327,7 +439,9 @@ describe('SalesService', () => {
         return cb(tx);
       });
 
-      const result = await service.returnSale(mockUser, 1, { reason: 'Defective' });
+      const result = await service.returnSale(mockUser, 1, {
+        reason: 'Defective',
+      });
 
       expect(result.quantityRestored).toBe(3);
       expect(result.currentStock).toBe(13);
@@ -361,7 +475,11 @@ describe('SalesService', () => {
     });
 
     it('should return only own sales for attendant', async () => {
-      const attendant = { id: 2, username: 'attendant', role: 'Attendant' as const } as any;
+      const attendant = {
+        id: 2,
+        username: 'attendant',
+        role: 'Attendant' as const,
+      } as any;
 
       await service.findAll(attendant);
 
@@ -417,7 +535,11 @@ describe('SalesService', () => {
     });
 
     it('should deny access for non-admin viewing others sales', async () => {
-      const attendant = { id: 2, username: 'attendant', role: 'Attendant' as const } as any;
+      const attendant = {
+        id: 2,
+        username: 'attendant',
+        role: 'Attendant' as const,
+      } as any;
       const sale = {
         id: 1,
         productId: 1,
@@ -438,7 +560,11 @@ describe('SalesService', () => {
     });
 
     it('should allow attendant to view their own receipt', async () => {
-      const attendant = { id: 2, username: 'attendant', role: 'Attendant' as const } as any;
+      const attendant = {
+        id: 2,
+        username: 'attendant',
+        role: 'Attendant' as const,
+      } as any;
       const sale = {
         id: 1,
         productId: 1,
@@ -484,8 +610,16 @@ describe('SalesService', () => {
   describe('summaryByProduct', () => {
     it('should return grouped summaries with product names', async () => {
       const rows = [
-        { productId: 1, _sum: { totalAmount: 10000, totalCost: 6000, quantity: 2 }, _count: { id: 2 } },
-        { productId: 2, _sum: { totalAmount: 5000, totalCost: 3000, quantity: 1 }, _count: { id: 1 } },
+        {
+          productId: 1,
+          _sum: { totalAmount: 10000, totalCost: 6000, quantity: 2 },
+          _count: { id: 2 },
+        },
+        {
+          productId: 2,
+          _sum: { totalAmount: 5000, totalCost: 3000, quantity: 1 },
+          _count: { id: 1 },
+        },
       ];
       const products = [
         { id: 1, name: 'Keyboard' },

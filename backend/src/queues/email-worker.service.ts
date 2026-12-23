@@ -3,7 +3,11 @@ import { Worker, QueueEvents, Job } from 'bullmq';
 import { RedisService } from '../redis/redis.service';
 import { EmailService } from '../email/email/email.service';
 import { PdfService } from '../pdf/pdf.service';
-import { EmailJobData, LowStockAlertJobData, ReceiptJobData } from './queues.service';
+import {
+  EmailJobData,
+  LowStockAlertJobData,
+  ReceiptJobData,
+} from './queues.service';
 
 @Injectable()
 export class EmailWorkerService implements OnModuleInit {
@@ -44,7 +48,11 @@ export class EmailWorkerService implements OnModuleInit {
               data.attachments[0].filename,
             );
           } else {
-            await this.emailService.sendEmail(data.to, data.subject, data.html || data.text || '');
+            await this.emailService.sendEmail(
+              data.to,
+              data.subject,
+              data.html || data.text || '',
+            );
           }
         },
         { connection: redisClient },
@@ -57,9 +65,10 @@ export class EmailWorkerService implements OnModuleInit {
           this.logger.log(`Processing low-stock alert for ${productName}`);
 
           const admins = await this.redisService.getClient().keys('admins:*');
-          const adminList = await this.redisService.get<Array<{ email: string }>>(
-            'admins:list',
-          );
+          const adminList =
+            await this.redisService.get<Array<{ email: string }>>(
+              'admins:list',
+            );
 
           if (adminList && adminList.length > 0) {
             for (const admin of adminList) {
@@ -77,7 +86,16 @@ export class EmailWorkerService implements OnModuleInit {
       this.receiptWorker = new Worker(
         'receipts',
         async (job: Job<ReceiptJobData>) => {
-          const { saleId, productName, quantity, totalAmount, username, adminEmails } = job.data;
+          const {
+            saleId,
+            productName,
+            quantity,
+            totalAmount,
+            username,
+            adminEmails,
+            date,
+            receiptSettings,
+          } = job.data;
           this.logger.log(`Processing receipt for sale ${saleId}`);
 
           const pdfBuffer = await this.pdfService.generateReceiptPdf(
@@ -86,6 +104,8 @@ export class EmailWorkerService implements OnModuleInit {
             quantity,
             totalAmount,
             username,
+            receiptSettings,
+            new Date(date),
           );
 
           for (const email of adminEmails) {
@@ -102,18 +122,29 @@ export class EmailWorkerService implements OnModuleInit {
       );
 
       this.emailWorker.on('failed', (job, err) => {
-        this.logger.error(`Email job ${job?.id} failed: ${err.message}`, err.stack);
+        this.logger.error(
+          `Email job ${job?.id} failed: ${err.message}`,
+          err.stack,
+        );
       });
 
       this.lowStockWorker.on('failed', (job, err) => {
-        this.logger.error(`Low-stock alert job ${job?.id} failed: ${err.message}`, err.stack);
+        this.logger.error(
+          `Low-stock alert job ${job?.id} failed: ${err.message}`,
+          err.stack,
+        );
       });
 
       this.receiptWorker.on('failed', (job, err) => {
-        this.logger.error(`Receipt job ${job?.id} failed: ${err.message}`, err.stack);
+        this.logger.error(
+          `Receipt job ${job?.id} failed: ${err.message}`,
+          err.stack,
+        );
       });
     } catch (err) {
-      this.logger.warn(`Worker initialization failed: ${(err as Error).message}`);
+      this.logger.warn(
+        `Worker initialization failed: ${(err as Error).message}`,
+      );
     }
   }
 

@@ -15,10 +15,24 @@ import * as bcrypt from 'bcryptjs';
 
 describe('AuthService', () => {
   let service: AuthService;
-  let usersService: { findUserbyUsername: jest.Mock; findByEmail: jest.Mock; createUser: jest.Mock; saveResetToken: jest.Mock; updatePassword: jest.Mock; clearResetToken: jest.Mock };
+  let usersService: {
+    findUserbyUsername: jest.Mock;
+    findByEmail: jest.Mock;
+    createUser: jest.Mock;
+    saveResetToken: jest.Mock;
+    updatePassword: jest.Mock;
+    clearResetToken: jest.Mock;
+  };
   let jwtService: { signAsync: jest.Mock };
   let emailService: { sendEmail: jest.Mock };
-  let prisma: { user: { count: jest.Mock; findMany: jest.Mock; update: jest.Mock } };
+  let prisma: {
+    user: {
+      count: jest.Mock;
+      findMany: jest.Mock;
+      findUnique: jest.Mock;
+      update: jest.Mock;
+    };
+  };
 
   const mockAdmin = {
     id: 1,
@@ -44,6 +58,7 @@ describe('AuthService', () => {
       user: {
         count: jest.fn(),
         findMany: jest.fn(),
+        findUnique: jest.fn(),
         update: jest.fn(),
       },
     };
@@ -79,6 +94,9 @@ describe('AuthService', () => {
 
     it('should create admin and return success message', async () => {
       prisma.user.count.mockResolvedValue(0);
+      jwtService.signAsync
+        .mockResolvedValueOnce('access-token')
+        .mockResolvedValueOnce('refresh-token');
       usersService.createUser.mockResolvedValue({
         id: 1,
         name: 'Super Admin',
@@ -94,7 +112,17 @@ describe('AuthService', () => {
         password: 'SecurePassword123!',
       });
 
-      expect(result).toEqual({ message: 'Admin account created successfully' });
+      expect(result).toEqual({
+        message: 'Admin account created successfully',
+        access_token: 'access-token',
+        refresh_token: 'refresh-token',
+        user: {
+          id: 1,
+          username: 'adminMaster',
+          email: 'admin@example.com',
+          role: 'Admin',
+        },
+      });
       expect(usersService.createUser).toHaveBeenCalledWith(
         'Super Admin',
         'adminMaster',
@@ -107,9 +135,9 @@ describe('AuthService', () => {
 
   describe('login', () => {
     it('should throw BadRequestException if username or password missing', async () => {
-      await expect(service.login({ username: '', password: '' })).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.login({ username: '', password: '' }),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('should throw UnauthorizedException if user not found', async () => {
@@ -134,18 +162,58 @@ describe('AuthService', () => {
       const user = { ...mockAdmin, password: '$2a$10$hashedPassword' };
       usersService.findUserbyUsername.mockResolvedValue(user);
       (bcrypt.compare as jest.Mock).mockResolvedValue(true);
-      jwtService.signAsync.mockResolvedValue('jwt-token');
+      jwtService.signAsync
+        .mockResolvedValueOnce('access-token')
+        .mockResolvedValueOnce('refresh-token');
 
       const result = await service.login({
         username: 'adminMaster',
         password: 'SecurePassword123!',
       });
 
-      expect(result).toEqual({ access_token: 'jwt-token' });
-      expect(jwtService.signAsync).toHaveBeenCalledWith({
+      expect(result).toEqual({
+        access_token: 'access-token',
+        refresh_token: 'refresh-token',
+      });
+      expect(jwtService.signAsync).toHaveBeenNthCalledWith(1, {
         sub: 1,
         username: 'adminMaster',
         role: 'Admin',
+      });
+      expect(jwtService.signAsync).toHaveBeenNthCalledWith(
+        2,
+        {
+          sub: 1,
+          username: 'adminMaster',
+          role: 'Admin',
+          type: 'refresh',
+        },
+        { expiresIn: '7d' },
+      );
+    });
+
+    describe('getCurrentUser', () => {
+      it('returns account details without password data', async () => {
+        const currentUser = {
+          id: 1,
+          name: 'Super Admin',
+          username: 'adminMaster',
+          email: 'admin@example.com',
+          role: 'Admin',
+        };
+        prisma.user.findUnique.mockResolvedValue(currentUser);
+
+        await expect(service.getCurrentUser(1)).resolves.toEqual(currentUser);
+        expect(prisma.user.findUnique).toHaveBeenCalledWith({
+          where: { id: 1 },
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            email: true,
+            role: true,
+          },
+        });
       });
     });
   });
@@ -190,7 +258,10 @@ describe('AuthService', () => {
       (bcrypt.hash as jest.Mock).mockResolvedValue('new-hashed-password');
       prisma.user.findMany.mockResolvedValue([mockAdmin]);
 
-      const result = await service.resetPassword('valid-token', 'newpassword123');
+      const result = await service.resetPassword(
+        'valid-token',
+        'newpassword123',
+      );
 
       expect(usersService.updatePassword).toHaveBeenCalledWith(
         mockAdmin.id,

@@ -26,11 +26,13 @@ export class SalesController {
   @ApiOperation({ summary: 'Record a new sale' })
   @ApiBody({ type: CreateSaleDto })
   recordSale(@Req() req, @Body() body: CreateSaleDto) {
-    return this.salesService.recordSale(req.user, body.productId, body.quantity);
+    return this.salesService.recordSale(req.user, body);
   }
 
   @Get('summary')
-  @ApiOperation({ summary: 'Get overall sales summary (revenue, cost, profit)' })
+  @ApiOperation({
+    summary: 'Get overall sales summary (revenue, cost, profit)',
+  })
   summary() {
     return this.salesService.summary();
   }
@@ -54,13 +56,17 @@ export class SalesController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete a sale record (permanently removes, restores stock)' })
+  @ApiOperation({
+    summary: 'Delete a sale record (permanently removes, restores stock)',
+  })
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.salesService.remove(id);
   }
 
   @Post(':id/return')
-  @ApiOperation({ summary: 'Process a return/refund for a sale (restores stock)' })
+  @ApiOperation({
+    summary: 'Process a return/refund for a sale (restores stock)',
+  })
   @ApiBody({ type: CreateReturnDto, required: false })
   returnSale(
     @Req() req,

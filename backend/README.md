@@ -141,6 +141,7 @@ All configuration via `.env` file at project root:
 |---|---|---|
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `JWT_SECRET` | Yes | JWT signing secret (must not be default in prod) |
+| `JWT_ACCESS_TOKEN_TTL` | No | Access-token lifetime (default: `24h`) |
 | `RESEND_API_KEY` | Yes | Resend API key for email delivery |
 | `EMAIL_FROM` | No | Sender email address |
 | `PORT` | No | App port (default: 3000) |
@@ -152,15 +153,35 @@ All configuration via `.env` file at project root:
 
 All endpoints are prefixed with `/api/v1`.
 
+### Settings Module (`settings`)
+
+Business-specific values are stored in the single `BusinessSettings` record. The
+versioned Prisma migration creates this record with MWK/Africa-Blantyre defaults,
+tax disabled, a reorder level of 5, and negative stock disabled.
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/api/v1/settings` | Admin (temporary role adapter) | Read all business, tax, inventory, and sales settings |
+| PATCH | `/api/v1/settings` | Admin (temporary role adapter) | Update settings and write an audit entry atomically |
+
+Settings changes are captured in the audit log and new sales retain a settings
+snapshot so later configuration changes do not alter historical receipts. The
+current Admin check is isolated in `SettingsAccessGuard`; replace it with Task
+1's Owner settings permission when that permission framework is merged.
+
 ### Auth Module (`auth`)
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | POST | `/api/v1/auth/setup` | No (once) | Bootstrap first admin account |
 | POST | `/api/v1/auth/login` | No | Authenticate and receive JWT |
+| GET | `/api/v1/auth/me` | Bearer token | Get the signed-in account details |
 | POST | `/api/v1/auth/forgot-password` | No | Send password reset token |
 | POST | `/api/v1/auth/reset-password` | No | Reset password using token |
 | GET | `/api/v1/auth/status` | No | Check if admin setup is required |
+
+Login returns access and refresh tokens only. Use `GET /api/v1/auth/me` with the
+access token to retrieve the current account's safe profile fields.
 
 **Request examples:**
 

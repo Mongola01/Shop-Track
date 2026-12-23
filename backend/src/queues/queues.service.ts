@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Queue, Job } from 'bullmq';
 import { RedisService } from '../redis/redis.service';
+import type { ReceiptSettings } from '../pdf/pdf.service';
 
 export interface EmailJobData {
   to: string;
@@ -25,6 +26,8 @@ export interface ReceiptJobData {
   totalAmount: number;
   username: string;
   adminEmails: string[];
+  date: string;
+  receiptSettings: ReceiptSettings;
 }
 
 @Injectable()
@@ -55,7 +58,9 @@ export class QueuesService {
         connection: redisClient,
       });
     } catch (err) {
-      this.logger.warn(`Queue initialization failed: ${(err as Error).message}`);
+      this.logger.warn(
+        `Queue initialization failed: ${(err as Error).message}`,
+      );
     }
   }
 
@@ -71,7 +76,10 @@ export class QueuesService {
     return this.receiptQueue;
   }
 
-  async addEmailJob(data: EmailJobData, opts: { delay?: number } = {}): Promise<Job> {
+  async addEmailJob(
+    data: EmailJobData,
+    opts: { delay?: number } = {},
+  ): Promise<Job> {
     this.logger.debug(`Enqueuing email job to ${data.to}`);
     if (!this.emailQueue) {
       this.logger.warn('Email queue not available — job skipped');
@@ -87,7 +95,9 @@ export class QueuesService {
   }
 
   async addLowStockAlertJob(data: LowStockAlertJobData): Promise<Job> {
-    this.logger.debug(`Enqueuing low-stock alert for product ${data.productId}`);
+    this.logger.debug(
+      `Enqueuing low-stock alert for product ${data.productId}`,
+    );
     if (!this.lowStockQueue) {
       this.logger.warn('Low-stock alert queue not available — job skipped');
       return Promise.resolve({ id: 'skipped' } as unknown as Job);

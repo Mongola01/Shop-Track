@@ -1,4 +1,8 @@
-import { Injectable, Logger, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
 import CircuitBreaker from 'opossum';
@@ -18,7 +22,9 @@ export class EmailService {
   constructor(private configService: ConfigService) {
     const apiKey = this.configService.get<string>('RESEND_API_KEY');
     if (!apiKey) {
-      this.logger.warn('RESEND_API_KEY not configured — email sending disabled');
+      this.logger.warn(
+        'RESEND_API_KEY not configured — email sending disabled',
+      );
       return;
     }
 
@@ -36,7 +42,9 @@ export class EmailService {
     );
 
     this.circuitBreaker.on('open', () => {
-      this.logger.error('Email circuit breaker opened — Resend API unavailable');
+      this.logger.error(
+        'Email circuit breaker opened — Resend API unavailable',
+      );
     });
 
     this.circuitBreaker.on('close', () => {
@@ -44,12 +52,17 @@ export class EmailService {
     });
 
     this.circuitBreaker.on('fallback', () => {
-      this.logger.warn('Email circuit breaker in fallback state — request rejected');
+      this.logger.warn(
+        'Email circuit breaker in fallback state — request rejected',
+      );
     });
   }
 
   private get fromEmail(): string {
-    return this.configService.get<string>('EMAIL_FROM') || 'ShopTrack <onboarding@resend.dev>';
+    return (
+      this.configService.get<string>('EMAIL_FROM') ||
+      'ShopTrack <onboarding@resend.dev>'
+    );
   }
 
   private ensureReady(): boolean {
@@ -79,7 +92,11 @@ export class EmailService {
     }
   }
 
-  async sendLowStockAlert(to: string, productName: string, currentStock: number) {
+  async sendLowStockAlert(
+    to: string,
+    productName: string,
+    currentStock: number,
+  ) {
     const subject = `Low Stock Alert: ${productName}`;
 
     const html = `
@@ -92,16 +109,34 @@ export class EmailService {
     return this.sendEmail(to, subject, html);
   }
 
-  async sendDailySalesReport(adminEmail: string, totalSales: number, totalRevenue: number) {
-    const subject = `Daily Sales Report - ${new Date().toLocaleDateString()}`;
+  async sendDailySalesReport(
+    adminEmail: string,
+    totalSales: number,
+    totalRevenue: number,
+    settings: {
+      businessName: string;
+      currencySymbol: string;
+      decimalPlaces: number;
+      timeZone: string;
+    },
+  ) {
+    const reportDate = new Intl.DateTimeFormat('en', {
+      dateStyle: 'medium',
+      timeZone: settings.timeZone,
+    }).format(new Date());
+    const subject = `Daily Sales Report - ${reportDate}`;
+    const formattedRevenue = totalRevenue.toLocaleString('en', {
+      minimumFractionDigits: settings.decimalPlaces,
+      maximumFractionDigits: settings.decimalPlaces,
+    });
 
     const html = `
-      <h3>Daily Sales Report</h3>
+      <h3>${settings.businessName} — Daily Sales Report</h3>
       <ul>
         <li>Total sales: ${totalSales}</li>
-        <li>Total Revenue: MWK ${totalRevenue.toLocaleString()}</li>
+        <li>Total Revenue: ${settings.currencySymbol} ${formattedRevenue}</li>
       </ul>
-      <p>Best regards,<br>ShopTrack System</p>
+      <p>Best regards,<br>${settings.businessName}</p>
     `;
 
     return this.sendEmail(adminEmail, subject, html);
@@ -130,10 +165,15 @@ export class EmailService {
 
     try {
       const result = await this.circuitBreaker.fire(params);
-      this.logger.log(`Email with attachment sent to ${to}: ${(result as any).id}`);
+      this.logger.log(
+        `Email with attachment sent to ${to}: ${(result as any).id}`,
+      );
       return result;
     } catch (error) {
-      this.logger.error(`Error sending email with attachment to ${to}`, error?.stack || error);
+      this.logger.error(
+        `Error sending email with attachment to ${to}`,
+        error?.stack || error,
+      );
       throw error;
     }
   }
