@@ -48,7 +48,9 @@ export default function Login() {
     setLoading(true);
     try {
       const res = await authApi.login(email, password);
-      const { access_token, refresh_token, user } = res.data;
+      const { access_token, refresh_token } = res.data;
+      const profile = await authApi.me(access_token);
+      const user = profile.data;
       login(access_token, refresh_token, user);
       toast.success(`Welcome back, ${user.username}!`);
       navigate('/dashboard');

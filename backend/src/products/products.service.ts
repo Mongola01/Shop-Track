@@ -2,10 +2,14 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import { SettingsService } from '../settings/settings.service';
 
 @Injectable()
 export class ProductsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settingsService: SettingsService,
+  ) {}
 
   // ─── GET ALL ─────────────────────────────────────────────────────────────────
 
@@ -69,9 +73,13 @@ export class ProductsService {
 
   // ─── GET LOW STOCK ───────────────────────────────────────────────────────────
 
-  async findLowStock(threshold: number = 5) {
+  async findLowStock(threshold?: number) {
+    const settings = await this.settingsService.getSettings();
     return this.prisma.product.findMany({
-      where: { quantity: { lte: threshold }, isActive: true },
+      where: {
+        quantity: { lte: threshold ?? settings.defaultReorderLevel },
+        isActive: true,
+      },
       orderBy: { quantity: 'asc' },
     });
   }

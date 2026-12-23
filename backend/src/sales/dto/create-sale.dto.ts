@@ -1,5 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsNumber, IsInt, Min } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsNumber,
+  IsInt,
+  IsOptional,
+  IsString,
+  Min,
+} from 'class-validator';
 
 export class CreateSaleDto {
   @ApiProperty({
@@ -20,4 +27,12 @@ export class CreateSaleDto {
   @IsNotEmpty({ message: 'Quantity is required' })
   @Min(1, { message: 'Quantity must be at least 1' })
   quantity: number;
+
+  @ApiProperty({
+    required: false,
+    description: 'Payment method from business settings',
+  })
+  @IsOptional()
+  @IsString()
+  paymentMethod?: string;
 }

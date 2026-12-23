@@ -17,6 +17,7 @@ import { QueuesModule } from './queues/queues.module';
 import { CacheModule } from './cache/cache.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { HealthModule } from './health/health.module';
+import { SettingsModule } from './settings/settings.module';
 import { validate } from './common/config/env.validation';
 
 @Module({
@@ -55,6 +56,7 @@ import { validate } from './common/config/env.validation';
     CacheModule,
     NotificationsModule,
     HealthModule,
+    SettingsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

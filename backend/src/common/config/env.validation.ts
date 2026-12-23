@@ -15,6 +15,10 @@ export class EnvironmentVariables {
 
   @IsString()
   @IsOptional()
+  JWT_ACCESS_TOKEN_TTL: string;
+
+  @IsString()
+  @IsOptional()
   RESEND_API_KEY: string;
 
   @IsString()
@@ -37,15 +41,17 @@ export const validate = (config: Record<string, unknown>) => {
     errors.push('DATABASE_URL is required');
   }
   if (!config.JWT_SECRET || config.JWT_SECRET === 'change-me-in-production') {
-    errors.push(
-      'JWT_SECRET must be set to a non-default value in production',
-    );
+    errors.push('JWT_SECRET must be set to a non-default value in production');
   }
   if (!config.RESEND_API_KEY && process.env.ENABLE_EMAIL !== 'false') {
     if (process.env.NODE_ENV === 'production') {
-      errors.push('RESEND_API_KEY is required for email delivery in production');
+      errors.push(
+        'RESEND_API_KEY is required for email delivery in production',
+      );
     } else {
-      console.warn('⚠️ RESEND_API_KEY is empty. Outbound emails will be logged locally.');
+      console.warn(
+        '⚠️ RESEND_API_KEY is empty. Outbound emails will be logged locally.',
+      );
     }
   }
 

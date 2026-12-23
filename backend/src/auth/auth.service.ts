@@ -97,13 +97,26 @@ export class AuthService {
     return {
       access_token: tokens.access_token,
       refresh_token: tokens.refresh_token,
-      user: {
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        role: user.role,
-      },
     };
+  }
+
+  async getCurrentUser(userId: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        email: true,
+        role: true,
+      },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('Account is no longer available');
+    }
+
+    return user;
   }
 
   async refreshToken(refreshToken: string) {
@@ -172,9 +185,14 @@ This token expires in 1 hour. If you did not request this, please ignore this em
 
     this.emailService
       .sendEmail(user.email, 'ShopTrack — Password Reset Token', emailText)
-      .catch((err) => console.error('Failed to send password reset email:', err));
+      .catch((err) =>
+        console.error('Failed to send password reset email:', err),
+      );
 
-    return { message: 'If that email exists in our system, a reset token has been sent.' };
+    return {
+      message:
+        'If that email exists in our system, a reset token has been sent.',
+    };
   }
 
   async resetPassword(token: string, newPassword: string) {
@@ -217,8 +235,11 @@ This token expires in 1 hour. If you did not request this, please ignore this em
     };
 
     const [access_token, refresh_token] = await Promise.all([
-      this.jwtService.signAsync(payload, { expiresIn: '30ms' }),
-      this.jwtService.signAsync({ ...payload, type: 'refresh' }, { expiresIn: '7d' }),
+      this.jwtService.signAsync(payload),
+      this.jwtService.signAsync(
+        { ...payload, type: 'refresh' },
+        { expiresIn: '7d' },
+      ),
     ]);
 
     return { access_token, refresh_token };

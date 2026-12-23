@@ -13,6 +13,7 @@ describe('AuthController', () => {
   let authService: {
     setup: jest.Mock;
     login: jest.Mock;
+    getCurrentUser: jest.Mock;
     forgotPassword: jest.Mock;
     resetPassword: jest.Mock;
     status: jest.Mock;
@@ -22,6 +23,7 @@ describe('AuthController', () => {
     authService = {
       setup: jest.fn(),
       login: jest.fn(),
+      getCurrentUser: jest.fn(),
       forgotPassword: jest.fn(),
       resetPassword: jest.fn(),
       status: jest.fn(),
@@ -53,8 +55,15 @@ describe('AuthController', () => {
   });
 
   it('should call authService.setup on setup()', async () => {
-    const dto = { name: 'Admin', username: 'adminuser', email: 'a@b.com', password: 'pass1234' };
-    authService.setup.mockResolvedValue({ message: 'Admin account created successfully' });
+    const dto = {
+      name: 'Admin',
+      username: 'adminuser',
+      email: 'a@b.com',
+      password: 'pass1234',
+    };
+    authService.setup.mockResolvedValue({
+      message: 'Admin account created successfully',
+    });
 
     const mockRes = { cookie: jest.fn() } as any;
     const result = await controller.setup(dto, mockRes);
@@ -64,16 +73,40 @@ describe('AuthController', () => {
 
   it('should call authService.login on login()', async () => {
     const dto = { username: 'adminuser', password: 'pass1234' };
-    authService.login.mockResolvedValue({ access_token: 'token' });
+    authService.login.mockResolvedValue({
+      access_token: 'token',
+      refresh_token: 'refresh',
+    });
 
     const mockRes = { cookie: jest.fn() } as any;
     const result = await controller.login(dto, mockRes);
 
-    expect(result).toEqual({ access_token: 'token' });
+    expect(result).toEqual({
+      access_token: 'token',
+      refresh_token: 'refresh',
+    });
+    expect(mockRes.cookie).toHaveBeenCalled();
+  });
+
+  it('should return the current authenticated account from auth/me', async () => {
+    const user = {
+      id: 1,
+      name: 'Admin',
+      username: 'admin',
+      email: 'admin@example.com',
+      role: 'Admin',
+    };
+    authService.getCurrentUser.mockResolvedValue(user);
+
+    await expect(controller.me({ user: { id: 1 } })).resolves.toEqual(user);
+    expect(authService.getCurrentUser).toHaveBeenCalledWith(1);
   });
 
   it('should call authService.status on status()', async () => {
-    authService.status.mockResolvedValue({ setupCompleted: true, adminCount: 1 });
+    authService.status.mockResolvedValue({
+      setupCompleted: true,
+      adminCount: 1,
+    });
 
     const result = await controller.status();
 

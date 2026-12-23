@@ -11,6 +11,8 @@ import { QueuesService } from '../queues/queues.service';
 import { CacheService } from '../cache/cache.service';
 import { User } from '@prisma/client';
 import { CreateReturnDto } from './dto/create-return.dto';
+import { SettingsService } from '../settings/settings.service';
+import { CreateSaleDto } from './dto/create-sale.dto';
 
 @Injectable()
 export class SalesService {
@@ -22,19 +24,57 @@ export class SalesService {
     private readonly emailService: EmailService,
     private readonly queuesService: QueuesService,
     private readonly cacheService: CacheService,
+    private readonly settingsService: SettingsService,
   ) {}
 
-  async recordSale(user: User, productId: number, quantity: number) {
+  async recordSale(user: User, dto: CreateSaleDto) {
+    const { productId, quantity } = dto;
+    const settings = await this.settingsService.getSettings();
     const product = await this.prisma.product.findUnique({
       where: { id: productId },
     });
 
     if (!product) throw new NotFoundException('Product not found');
-    if (product.quantity < quantity) {
+    if (!settings.allowNegativeStock && product.quantity < quantity) {
       throw new BadRequestException(
         `Stock too low. Only ${product.quantity} unit(s) available.`,
       );
     }
+
+    const paymentMethod =
+      dto.paymentMethod ?? settings.acceptedPaymentMethods[0];
+    if (!settings.acceptedPaymentMethods.includes(paymentMethod)) {
+      throw new BadRequestException(
+        'Payment method is not enabled in settings',
+      );
+    }
+
+    const rate = settings.taxEnabled ? Number(settings.defaultTaxRate) : 0;
+    const baseAmount = Number(product.price) * quantity;
+    const taxAmount = settings.pricesIncludeTax
+      ? baseAmount * (rate / (100 + rate))
+      : baseAmount * (rate / 100);
+    const totalAmount = settings.pricesIncludeTax
+      ? baseAmount
+      : baseAmount + taxAmount;
+    const roundingFactor = 10 ** settings.decimalPlaces;
+    const roundAmount = (amount: number) =>
+      Math.round((amount + Number.EPSILON) * roundingFactor) / roundingFactor;
+    const transactionSettings = {
+      businessName: settings.businessName,
+      address: settings.address,
+      phone: settings.phone,
+      email: settings.email,
+      currencyCode: settings.currencyCode,
+      currencySymbol: settings.currencySymbol,
+      decimalPlaces: settings.decimalPlaces,
+      timeZone: settings.timeZone,
+      receiptHeader: settings.receiptHeader,
+      receiptFooter: settings.receiptFooter,
+      taxEnabled: settings.taxEnabled,
+      taxRate: rate,
+      pricesIncludeTax: settings.pricesIncludeTax,
+    };
 
     const savedSale = await this.prisma.$transaction(async (tx) => {
       const updatedProduct = await tx.product.update({
@@ -49,13 +89,20 @@ export class SalesService {
           quantity,
           unitPrice: product.price,
           unitCost: product.unitCost,
-          totalAmount: Number(product.price) * quantity,
+          totalAmount: roundAmount(totalAmount),
           totalCost: Number(product.unitCost) * quantity,
+          taxRate: rate,
+          taxAmount: roundAmount(taxAmount),
+          paymentMethod,
+          currencyCode: settings.currencyCode,
+          currencySymbol: settings.currencySymbol,
+          decimalPlaces: settings.decimalPlaces,
+          settingsSnapshot: transactionSettings,
         },
         include: { product: true, soldBy: true },
       });
 
-      if (updatedProduct.quantity <= 5) {
+      if (updatedProduct.quantity <= settings.defaultReorderLevel) {
         this.logger.warn(
           `Low stock detected for product ${product.name} (ID: ${product.id}), current stock: ${updatedProduct.quantity}`,
         );
@@ -68,7 +115,9 @@ export class SalesService {
             });
           }
         } catch (err) {
-          this.logger.warn(`Low-stock alert queue skipped: ${(err as Error).message}`);
+          this.logger.warn(
+            `Low-stock alert queue skipped: ${(err as Error).message}`,
+          );
         }
       }
 
@@ -86,6 +135,8 @@ export class SalesService {
             totalAmount: Number(savedSale.totalAmount),
             username: user.username,
             adminEmails: admins.map((a) => a.email),
+            date: savedSale.createdAt.toISOString(),
+            receiptSettings: transactionSettings,
           });
         }
       }
@@ -173,6 +224,11 @@ export class SalesService {
       throw new BadRequestException('Access denied');
     }
 
+    const settingsSnapshot =
+      sale.settingsSnapshot && typeof sale.settingsSnapshot === 'object'
+        ? sale.settingsSnapshot
+        : null;
+
     return {
       receiptNumber: `RCP-${sale.id.toString().padStart(5, '0')}`,
       date: sale.createdAt,
@@ -181,6 +237,12 @@ export class SalesService {
       unitPrice: sale.unitPrice,
       totalAmount: sale.totalAmount,
       soldBy: sale.soldBy.name,
+      paymentMethod: sale.paymentMethod,
+      taxAmount: sale.taxAmount,
+      currencyCode: sale.currencyCode,
+      currencySymbol: sale.currencySymbol,
+      decimalPlaces: sale.decimalPlaces,
+      settings: settingsSnapshot,
     };
   }
 
@@ -189,6 +251,13 @@ export class SalesService {
   async remove(id: number) {
     const sale = await this.prisma.sale.findUnique({ where: { id } });
     if (!sale) throw new NotFoundException('Sale not found');
+    const settings = await this.settingsService.getSettings();
+    const cancellationDeadline =
+      sale.createdAt.getTime() +
+      settings.cancellationWindowDays * 24 * 60 * 60 * 1000;
+    if (Date.now() > cancellationDeadline) {
+      throw new BadRequestException('The cancellation window has expired');
+    }
 
     return this.prisma.$transaction(async (tx) => {
       await tx.sale.delete({ where: { id } });
@@ -216,6 +285,14 @@ export class SalesService {
 
     if (user.role !== 'Admin' && sale.soldById !== user.id) {
       throw new BadRequestException('Access denied');
+    }
+
+    const settings = await this.settingsService.getSettings();
+    const returnDeadline =
+      sale.createdAt.getTime() +
+      settings.returnWindowDays * 24 * 60 * 60 * 1000;
+    if (Date.now() > returnDeadline) {
+      throw new BadRequestException('The return window has expired');
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -252,10 +329,11 @@ export class SalesService {
   // ─── DAILY EMAIL REPORT ──────────────────────────────────────────────────────
 
   async sendDailySalesEmail(adminEmail: string) {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    const end = new Date();
-    end.setHours(23, 59, 59, 999);
+    const settings = await this.settingsService.getSettings();
+    const { start, end } = this.settingsService.getBusinessDayRange(
+      new Date(),
+      settings.timeZone,
+    );
 
     const sales = await this.prisma.sale.findMany({
       where: { createdAt: { gte: start, lte: end } },
@@ -272,6 +350,15 @@ export class SalesService {
     );
     const totalCost = sales.reduce((sum, s) => sum + Number(s.totalCost), 0);
 
+    const formatCurrency = (amount: number) =>
+      `${settings.currencySymbol} ${amount.toLocaleString('en', {
+        minimumFractionDigits: settings.decimalPlaces,
+        maximumFractionDigits: settings.decimalPlaces,
+      })}`;
+    const reportDate = new Intl.DateTimeFormat('en', {
+      dateStyle: 'medium',
+      timeZone: settings.timeZone,
+    }).format(new Date());
     const escaped = (str: string) =>
       str
         .replace(/&/g, '&amp;')
@@ -286,27 +373,27 @@ export class SalesService {
       <tr>
         <td>${escaped(s.product.name)}</td>
         <td>${s.quantity}</td>
-        <td>MWK ${Number(s.unitPrice).toFixed(2)}</td>
-        <td>MWK ${Number(s.totalAmount).toFixed(2)}</td>
+        <td>${formatCurrency(Number(s.unitPrice))}</td>
+        <td>${formatCurrency(Number(s.totalAmount))}</td>
         <td>${escaped(s.soldBy.name)}</td>
       </tr>`,
       )
       .join('');
 
     const html = `
-      <h2>Daily Sales — ${new Date().toLocaleDateString()}</h2>
+      <h2>Daily Sales — ${reportDate}</h2>
       <table border="1" cellpadding="6">
         <thead><tr><th>Product</th><th>Qty</th><th>Unit Price</th><th>Total</th><th>Sold By</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
-      <p><strong>Total Revenue: MWK ${totalRevenue.toFixed(2)}</strong></p>
-      <p><strong>Total Cost: MWK ${totalCost.toFixed(2)}</strong></p>
-      <p><strong>Gross Profit: MWK ${(totalRevenue - totalCost).toFixed(2)}</strong></p>
+      <p><strong>Total Revenue: ${formatCurrency(totalRevenue)}</strong></p>
+      <p><strong>Total Cost: ${formatCurrency(totalCost)}</strong></p>
+      <p><strong>Gross Profit: ${formatCurrency(totalRevenue - totalCost)}</strong></p>
       <p>Transactions: ${sales.length}</p>`;
 
     await this.emailService.sendEmail(
       adminEmail,
-      `Daily Sales — ${new Date().toLocaleDateString()}`,
+      `Daily Sales — ${reportDate}`,
       html,
     );
 
