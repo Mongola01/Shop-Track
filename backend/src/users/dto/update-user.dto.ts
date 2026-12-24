@@ -21,6 +21,6 @@ export class UpdateUserDto {
 
     @IsOptional()
     @IsString()
-    @IsIn(['Admin', 'Attendant'])
-    role?: 'Admin' | 'Attendant';
+    @IsIn(['Owner', 'Manager', 'Cashier', 'Auditor'])
+    role?: 'Owner' | 'Manager' | 'Cashier' | 'Auditor';
 }

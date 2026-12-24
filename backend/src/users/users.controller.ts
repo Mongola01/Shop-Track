@@ -12,15 +12,15 @@ import { Roles } from 'src/auth/decorators/roles.decorator';
 @ApiBearerAuth()
 @Controller('users')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('Admin')
+@Roles('Owner')
 export class UsersController {
   constructor(private readonly usersService: UsersService) { }
 
   @Get()
-  @Roles('Admin')
+  @Roles('Owner')
   @ApiOperation({ summary: 'List all users (Admin only)' })
   @ApiQuery({ name: 'search', required: false, description: 'Search by name, username or email' })
-  @ApiQuery({ name: 'role', required: false, enum: ['Admin', 'Attendant'] })
+  @ApiQuery({ name: 'role', required: false, enum: ['Owner', 'Cashier'] })
   async findAll(@Query() filters: UserFilterDto) {
     const users = await this.usersService.findAll(filters);
     return {
@@ -32,7 +32,7 @@ export class UsersController {
 
     // GET /api/v1/users/:id - Get user details by id
     @Get(':id')
-    @Roles('Admin')
+    @Roles('Owner')
     @ApiOperation({ summary: 'Get user details by ID' })
     async findOne(@Param('id', ParseIntPipe) id: number) {
         const user = await this.usersService.findById(id);
@@ -45,7 +45,7 @@ export class UsersController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-   @Roles('Admin')
+   @Roles('Owner')
   @ApiOperation({ summary: 'Create a new user (Admin only)' })
   async create(@Body() createUserDto: CreateUserDto) {
     const user = await this.usersService.createUser(
@@ -65,7 +65,7 @@ export class UsersController {
 
     // PATCH /api/v1/users/:id - Update user details
     @Patch(':id')
-     @Roles('Admin')
+     @Roles('Owner')
     @ApiOperation({ summary: 'Update user details' })
     async update(
         @Param('id', ParseIntPipe) id: number,
@@ -80,7 +80,7 @@ export class UsersController {
     }
 
     @Delete(':id')
-    @Roles('Admin')
+    @Roles('Owner')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Delete a user by ID' })
     @ApiResponse({ status: 200, description: 'User deleted.' })

@@ -11,8 +11,10 @@ datasource db {
 // ─── ENUMS ───────────────────────────────────────────────────────────────────
 
 enum Role {
-  Admin
-  Attendant
+  Owner
+  Manager
+  Cashier
+  Auditor
 }
 
 enum NotificationType {
@@ -37,7 +39,7 @@ model User {
   username         String    @unique @db.VarChar(225)
   email            String    @unique @db.VarChar(225)
   password         String    @db.VarChar(225)
-  role             Role      @default(Attendant)
+  role             Role      @default(Cashier)
   resetToken       String?
   resetTokenExpiry DateTime?
   createdAt        DateTime  @default(now())

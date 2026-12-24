@@ -15,7 +15,7 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) { }
 
   @Get()
-  @Roles('Admin', 'Attendant')
+  @Roles('Owner', 'Cashier')
   @ApiOperation({ summary: 'Retrieve all products' })
   @ApiQuery({ name: 'search', required: false, description: 'Search by name or category' })
   @ApiQuery({ name: 'category', required: false, description: 'Filter by category' })
@@ -32,7 +32,7 @@ export class ProductsController {
   }
 
   @Get('low-stock')
-  @Roles('Admin', 'Attendant')
+  @Roles('Owner', 'Cashier')
   @ApiOperation({ summary: 'Get all products with stock at or below threshold (default: 5)' })
   @ApiQuery({ name: 'threshold', required: false, type: Number })
   findLowStock(@Query('threshold') threshold?: number) {
@@ -40,7 +40,7 @@ export class ProductsController {
   }
 
   @Get(':id')
-  @Roles('Admin', 'Attendant')
+  @Roles('Owner', 'Cashier')
   @ApiOperation({ summary: 'Get a product by ID' })
   @ApiResponse({ status: 200, description: 'Return the product.' })
   @ApiResponse({ status: 404, description: 'Product not found.' })
@@ -49,7 +49,7 @@ export class ProductsController {
   }
 
   @Post()
-  @Roles('Admin')
+  @Roles('Owner')
   @ApiOperation({ summary: 'Create a new product' })
   @ApiResponse({ status: 201, description: 'The product has been successfully created.' })
   create(@Req() req: any, @Body() createProductDto: CreateProductDto) {
@@ -57,7 +57,7 @@ export class ProductsController {
   }
 
   @Patch(':id')
-  @Roles('Admin')
+  @Roles('Owner')
   @ApiOperation({ summary: 'Update a product details' })
   @ApiResponse({ status: 200, description: 'The product has been successfully updated.' })
   update(
@@ -69,7 +69,7 @@ export class ProductsController {
   }
 
   @Patch(':id/deactivate')
-  @Roles('Admin')
+  @Roles('Owner')
   @ApiOperation({ summary: 'Deactivate a product' })
   @ApiResponse({ status: 200, description: 'The product has been disabled.' })
   disable(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
@@ -77,7 +77,7 @@ export class ProductsController {
   }
 
   @Delete(':id')
-  @Roles('Admin')
+  @Roles('Owner')
   @ApiOperation({ summary: 'Delete a product' })
   @ApiResponse({ status: 200, description: 'The product has been deleted from database.' })
   remove(@Param('id', ParseIntPipe) id: number) {

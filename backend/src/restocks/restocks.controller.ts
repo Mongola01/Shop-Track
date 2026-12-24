@@ -14,7 +14,7 @@ export class RestocksController {
   constructor(private readonly restocksService: RestocksService) {}
 
   @Get()
-  @Roles('Admin', 'Attendant') // both can view
+  @Roles('Owner', 'Cashier') // both can view
   @ApiOperation({ summary: 'Get all restock records' })
   findAll() {
     return this.restocksService.findAll();
@@ -22,7 +22,7 @@ export class RestocksController {
 
   // POST /api/v1/restocks
   @Post()
-  @Roles('Admin', 'Attendant')
+  @Roles('Owner', 'Cashier')
   @ApiOperation({ summary: 'Create a new restock record (Admin or Attendant)' })
   create(@Req() req: any, @Body() createRestockDto: CreateRestockDto) {
     return this.restocksService.create(req.user, createRestockDto);

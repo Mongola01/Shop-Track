@@ -30,7 +30,7 @@ export class CacheService {
 
     this.logger.debug('Cache miss for admins list, fetching from DB');
     const admins = await this.prisma.user.findMany({
-      where: { role: 'Admin' },
+      where: { role: 'Owner' },
       select: { email: true, name: true },
     });
 

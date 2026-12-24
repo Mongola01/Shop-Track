@@ -7,9 +7,8 @@ export class UserFilterDto {
   @IsString()
   search?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by role', enum: ['Admin', 'Attendant'] })
+  @ApiPropertyOptional({ description: 'Filter by role', enum: ['Owner', 'Manager', 'Cashier', 'Auditor'] })
   @IsOptional()
   @IsString()
-  @IsIn(['Admin', 'Attendant'])
-  role?: 'Admin' | 'Attendant';
+role?: 'Owner' | 'Manager' | 'Cashier' | 'Auditor';
 }

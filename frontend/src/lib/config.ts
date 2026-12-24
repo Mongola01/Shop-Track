@@ -16,5 +16,5 @@ export const config = {
   productLimit: getEnvNumber('VITE_PRODUCT_LIMIT', 200),
   minUsernameLength: getEnvNumber('VITE_MIN_USERNAME_LENGTH', 8),
   minPasswordLength: getEnvNumber('VITE_MIN_PASSWORD_LENGTH', 6),
-  defaultRole: getEnv('VITE_DEFAULT_ROLE', 'Attendant') as 'Admin' | 'Attendant',
+  defaultRole: getEnv('VITE_DEFAULT_ROLE', 'Cashier') as 'Owner' | 'Manager' | 'Cashier' | 'Auditor',
 };

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Users2, Search } from 'lucide-react';
 import { usersApi } from '../lib/api/users';
 import { type User } from '../types';
@@ -23,7 +23,7 @@ function UserForm({ initial, onSave, onClose, loading }: {
     username: initial?.username ?? '',
     email: initial?.email ?? '',
     password: '',
-    role: (initial?.role ?? config.defaultRole) as 'Admin' | 'Attendant',
+    role: initial?.role ?? config.defaultRole,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = (k: string, v: any) => setForm((f) => ({ ...f, [k]: v }));
@@ -62,8 +62,10 @@ function UserForm({ initial, onSave, onClose, loading }: {
           onChange={(e) => set('role', e.target.value)}
           className="w-full bg-[var(--bg-surface)] border border-[var(--border-app)] rounded-md px-3.5 py-2 text-sm text-heading min-h-[40px] focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition-colors"
         >
-          <option value="Attendant">Attendant</option>
-          <option value="Admin">Admin</option>
+          <option value="Cashier">Cashier</option>
+          <option value="Manager">Manager</option>
+          <option value="Auditor">Auditor</option>
+          <option value="Owner">Owner</option>
         </select>
       </div>
       <div className="flex gap-3 pt-2">
@@ -87,14 +89,14 @@ export default function Users() {
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const fetchUsers = () => {
+  const fetchUsers = useCallback(() => {
     setLoading(true);
     usersApi.getAll({ search: search || undefined })
       .then((res) => setUsers(extractItems<User>(res)))
       .finally(() => setLoading(false));
-  };
+  }, [search]);
 
-  useEffect(() => { fetchUsers(); }, [search]);
+  useEffect(() => { fetchUsers(); }, [fetchUsers]);
 
   const handleSave = async (data: any) => {
     setSaving(true);
@@ -172,7 +174,7 @@ export default function Users() {
                   <p className="font-semibold text-xs text-heading truncate">{u.name}</p>
                   <p className="text-[11px] font-mono text-muted truncate">{u.email}</p>
                 </div>
-                <Badge variant={u.role === 'Admin' ? 'info' : 'default'}>{u.role}</Badge>
+                <Badge variant={u.role === 'Owner' ? 'info' : 'default'}>{u.role}</Badge>
                 <div className="flex gap-1 shrink-0">
                   <button
                     onClick={() => { setEditing(u); setModalOpen(true); }}
