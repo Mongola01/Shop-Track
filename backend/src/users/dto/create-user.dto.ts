@@ -2,6 +2,7 @@ import { IsString, IsEmail, IsIn, MinLength, IsNotEmpty } from 'class-validator'
 
 export class CreateUserDto {
 
+    
 
     @IsString()
     @IsNotEmpty({ message: 'Full name is required' })
@@ -22,6 +23,6 @@ export class CreateUserDto {
     email!: string;
 
     @IsString()
-    @IsIn(['Admin', 'Attendant'])
-    role!: 'Admin' | 'Attendant';
+   @IsIn(['Owner', 'Manager', 'Cashier', 'Auditor'])
+    role!: 'Owner' | 'Manager' | 'Cashier' | 'Auditor';
 }

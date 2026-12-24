@@ -16,7 +16,7 @@ async function main() {
       username: 'admin',
       name: 'System Admin',
       password: adminPassword,
-      role: Role.Admin,
+      role: Role.Owner,
     },
   });
   console.log('✅ Admin user ready:', admin.username);
@@ -31,7 +31,7 @@ async function main() {
       username: 'attendant',
       name: 'Jane Attendant',
       password: attendantPassword,
-      role: Role.Attendant,
+      role: Role.Cashier,
     },
   });
   console.log('✅ Attendant user ready:', attendant.username);

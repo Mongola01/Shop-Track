@@ -6,7 +6,7 @@ export const usersApi = {
   getOne: (id: number) => client.get(`/users/${id}`),
   create: (data: {
     name: string; username: string; email: string;
-    password: string; role: 'Admin' | 'Attendant';
+    password: string; role: 'Owner' | 'Manager' | 'Cashier' | 'Auditor';
   }) => client.post('/users', data),
   update: (id: number, data: Partial<{
     name: string; username: string; email: string; password: string;

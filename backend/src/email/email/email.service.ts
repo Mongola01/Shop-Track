@@ -1,7 +1,7 @@
 import { Injectable, Logger, InternalServerErrorException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
-import CircuitBreaker from 'opossum';
+import { CircuitBreaker } from 'opossum';
 
 interface CircuitBreakerOptions {
   timeout: number;

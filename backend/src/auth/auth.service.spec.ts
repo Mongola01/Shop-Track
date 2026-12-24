@@ -94,13 +94,16 @@ describe('AuthService', () => {
         password: 'SecurePassword123!',
       });
 
-      expect(result).toEqual({ message: 'Admin account created successfully' });
+      expect(result).toEqual(expect.objectContaining({
+        message: 'Admin account created successfully',
+        user: expect.objectContaining({ role: 'Admin' }),
+      }));
       expect(usersService.createUser).toHaveBeenCalledWith(
         'Super Admin',
         'adminMaster',
         'SecurePassword123!',
         'admin@example.com',
-        'Admin',
+        'Owner',
       );
     });
   });
@@ -141,12 +144,15 @@ describe('AuthService', () => {
         password: 'SecurePassword123!',
       });
 
-      expect(result).toEqual({ access_token: 'jwt-token' });
-      expect(jwtService.signAsync).toHaveBeenCalledWith({
-        sub: 1,
-        username: 'adminMaster',
-        role: 'Admin',
-      });
+      expect(result).toEqual(expect.objectContaining({ access_token: 'jwt-token' }));
+      expect(jwtService.signAsync).toHaveBeenCalledWith(
+        {
+          sub: 1,
+          username: 'adminMaster',
+          role: 'Admin',
+        },
+        { expiresIn: '30ms' },
+      );
     });
   });
 

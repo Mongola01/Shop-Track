@@ -149,3 +149,17 @@ ALTER TABLE "Restock" ADD CONSTRAINT "Restock_addedById_fkey" FOREIGN KEY ("adde
 
 -- AddForeignKey
 ALTER TABLE "Notification" ADD CONSTRAINT "Notification_recipientId_fkey" FOREIGN KEY ("recipientId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Rename existing roles without losing existing user assignments.
+ALTER TYPE "Role" RENAME VALUE 'Admin' TO 'Owner';
+
+ALTER TYPE "Role" RENAME VALUE 'Attendant' TO 'Cashier';
+
+-- Add the remaining ShopTrack roles.
+ALTER TYPE "Role" ADD VALUE 'Manager';
+
+ALTER TYPE "Role" ADD VALUE 'Auditor';
+
+-- Set the default role for newly created users.
+ALTER TABLE "User"
+ALTER COLUMN "role" SET DEFAULT 'Cashier';

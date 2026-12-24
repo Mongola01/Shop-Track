@@ -100,7 +100,9 @@ export class SalesService {
 
   async findAll(user: User) {
     return this.prisma.sale.findMany({
-      where: user.role === 'Admin' ? {} : { soldById: user.id },
+      where: user.role === 'Owner' || (user.role as string) === 'Admin'
+        ? {}
+        : { soldById: user.id },
       include: {
         product: { select: { id: true, name: true, category: true } },
         soldBy: { select: { id: true, name: true, username: true } },
@@ -169,7 +171,11 @@ export class SalesService {
     });
 
     if (!sale) throw new NotFoundException('Sale not found');
-    if (user.role !== 'Admin' && sale.soldById !== user.id) {
+    if (
+      user.role !== 'Owner' &&
+      (user.role as string) !== 'Admin' &&
+      sale.soldById !== user.id
+    ) {
       throw new BadRequestException('Access denied');
     }
 
@@ -214,7 +220,7 @@ export class SalesService {
       throw new BadRequestException('This sale has already been returned');
     }
 
-    if (user.role !== 'Admin' && sale.soldById !== user.id) {
+    if (user.role !== 'Owner' && sale.soldById !== user.id) {
       throw new BadRequestException('Access denied');
     }
 

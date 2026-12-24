@@ -24,7 +24,7 @@ export class AuthService {
 
   async status() {
     const adminCount = await this.prisma.user.count({
-      where: { role: 'Admin' },
+      where: { role: 'Owner' },
     });
 
     return {
@@ -39,7 +39,7 @@ export class AuthService {
 
   async setup(createAdminDto: createAdminDto) {
     const adminExists = await this.prisma.user.count({
-      where: { role: 'Admin' },
+      where: { role: 'Owner' },
     });
 
     if (adminExists > 0) {
@@ -51,7 +51,7 @@ export class AuthService {
       createAdminDto.username,
       createAdminDto.password,
       createAdminDto.email,
-      'Admin',
+      'Owner',
     );
 
     const tokens = await this.issueTokens(user.id, user.username, user.role);

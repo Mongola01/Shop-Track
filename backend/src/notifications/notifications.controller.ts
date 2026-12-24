@@ -31,7 +31,7 @@ export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
 
   @Post()
-  @Roles('Admin')
+  @Roles('Owner')
   @ApiOperation({ summary: 'Create a new notification' })
   @ApiResponse({ status: 201, description: 'Notification created.' })
   create(@Body() dto: CreateNotificationDto) {
@@ -39,7 +39,7 @@ export class NotificationsController {
   }
 
   @Get()
-  @Roles('Admin')
+  @Roles('Owner')
   @ApiOperation({ summary: 'List all notifications with optional filters' })
   @ApiQuery({ name: 'type', required: false, enum: ['SaleReceipt', 'LowStockAlert', 'DailyReport', 'SystemAlert'] })
   @ApiQuery({ name: 'status', required: false, enum: ['Pending', 'Sent', 'Delivered', 'Failed'] })
@@ -54,21 +54,21 @@ export class NotificationsController {
   }
 
   @Get('unread/:recipientId')
-  @Roles('Admin', 'Attendant')
+  @Roles('Owner', 'Cashier')
   @ApiOperation({ summary: 'Get count of unread notifications for a user' })
   getUnreadCount(@Param('recipientId', ParseIntPipe) recipientId: number) {
     return this.notificationsService.getUnreadCount(recipientId);
   }
 
   @Get(':id')
-  @Roles('Admin')
+  @Roles('Owner')
   @ApiOperation({ summary: 'Get a single notification by ID' })
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.notificationsService.findOne(id);
   }
 
   @Patch(':id/mark-sent')
-  @Roles('Admin')
+  @Roles('Owner')
   @ApiOperation({ summary: 'Mark notification as sent' })
   @ApiResponse({ status: 200, description: 'Notification marked as sent.' })
   markAsSent(
@@ -79,14 +79,14 @@ export class NotificationsController {
   }
 
   @Patch(':id/mark-read')
-  @Roles('Admin', 'Attendant')
+  @Roles('Owner', 'Cashier')
   @ApiOperation({ summary: 'Mark notification as delivered/read' })
   markAsRead(@Param('id', ParseIntPipe) id: number) {
     return this.notificationsService.markAsRead(id);
   }
 
   @Patch(':id/mark-failed')
-  @Roles('Admin')
+  @Roles('Owner')
   @ApiOperation({ summary: 'Mark notification as failed with error message' })
   markAsFailed(
     @Param('id', ParseIntPipe) id: number,
@@ -96,7 +96,7 @@ export class NotificationsController {
   }
 
   @Delete(':id')
-  @Roles('Admin')
+  @Roles('Owner')
   @ApiOperation({ summary: 'Delete a notification' })
   @ApiResponse({ status: 200, description: 'Notification deleted.' })
   remove(@Param('id', ParseIntPipe) id: number) {

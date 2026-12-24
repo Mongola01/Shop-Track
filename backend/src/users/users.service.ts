@@ -27,7 +27,7 @@ export class UsersService {
     username: string,
     password: string,
     email: string,
-    role: 'Admin' | 'Attendant',
+    role: 'Owner' | 'Manager' | 'Cashier' | 'Auditor',
   ): Promise<SafeUser> {
     const emailExists = await this.prisma.user.findUnique({ where: { email } });
     if (emailExists) throw new BadRequestException('Email already exists');
@@ -43,7 +43,7 @@ export class UsersService {
       data: { name, username, email, password: hashedPassword, role: role as Role },
     });
 
-    if (role === 'Admin') {
+    if (role === 'Owner') {
       await this.cacheService.invalidateAdminsCache();
     }
 
@@ -104,7 +104,7 @@ export class UsersService {
 
   // ─── FIND BY ROLE ────────────────────────────────────────────────────────────
 
-  async findUserbyRole(role: 'Admin' | 'Attendant'): Promise<User[]> {
+  async findUserbyRole(role: 'Owner' | 'Cashier'): Promise<User[]> {
     return this.prisma.user.findMany({ where: { role: role as Role } });
   }
 
@@ -165,7 +165,7 @@ export class UsersService {
       data: updateUserDto,
     });
 
-    if (updated.role === 'Admin') {
+    if (updated.role === 'Owner') {
       await this.cacheService.invalidateAdminsCache();
     }
 
@@ -177,9 +177,9 @@ export class UsersService {
   async deleteUser(id: number): Promise<string> {
     const user = await this.findById(id);
 
-    if (user.role === 'Admin') {
+    if (user.role === 'Owner' || (user.role as string) === 'Admin') {
       const adminCount = await this.prisma.user.count({
-        where: { role: 'Admin' },
+        where: { role: 'Owner' },
       });
       if (adminCount <= 1) {
         throw new BadRequestException(
@@ -190,7 +190,7 @@ export class UsersService {
 
     await this.prisma.user.delete({ where: { id } });
 
-    if (user.role === 'Admin') {
+    if (user.role === 'Owner' || (user.role as string) === 'Admin') {
       await this.cacheService.invalidateAdminsCache();
     }
 
