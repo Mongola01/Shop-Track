@@ -12,7 +12,9 @@ export class RestocksService {
   async findAll() {
     return this.prisma.restock.findMany({
       include: {
-        product: { select: { id: true, name: true, category: true } },
+        product: {
+          select: { id: true, name: true, category: { select: { id: true, name: true } } },
+        },
         addedBy: { select: { id: true, name: true, username: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -30,6 +32,9 @@ export class RestocksService {
 
       if (!product) {
         throw new BadRequestException('Product not found');
+      }
+      if (!product.isActive) {
+        throw new BadRequestException('Inactive products cannot be restocked');
       }
 
       await tx.product.update({

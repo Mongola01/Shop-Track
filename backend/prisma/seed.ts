@@ -85,8 +85,29 @@ async function main() {
     },
   ];
 
+  const categories = new Map<string, number>();
+  for (const name of [...new Set(sampleProducts.map((product) => product.category))]) {
+    const category = await prisma.category.upsert({
+      where: { name },
+      update: {},
+      create: { name },
+    });
+    categories.set(name, category.id);
+  }
+
   for (const prod of sampleProducts) {
-    const created = await prisma.product.create({ data: prod });
+    const { category, ...productData } = prod;
+    const categoryId = categories.get(category);
+    if (categoryId === undefined) {
+      throw new Error(`Seed category "${category}" was not created`);
+    }
+    const created = await prisma.product.create({
+      data: {
+        ...productData,
+        categoryId,
+        unitOfMeasure: 'each',
+      },
+    });
     console.log(`📦 Created product: ${created.name} (Qty: ${created.quantity})`);
   }
 

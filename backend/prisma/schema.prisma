@@ -56,26 +56,39 @@ model User {
 }
 
 model Product {
-  id          Int      @id @default(autoincrement())
-  name        String   @db.VarChar(255)
-  description String?  @db.Text
-  price       Decimal  @db.Decimal(10, 2)
-  unitCost    Decimal  @default(0) @db.Decimal(10, 2)
-  quantity    Int
-  category    String?  @db.VarChar(100)
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            Int      @id @default(autoincrement())
+  name          String   @db.VarChar(255)
+  sku           String?  @unique @db.VarChar(100)
+  description   String?  @db.Text
+  price         Decimal  @db.Decimal(10, 2)
+  unitOfMeasure String   @default("unit") @db.VarChar(50)
+  reorderLevel  Int?
+  unitCost      Decimal  @default(0) @db.Decimal(10, 2)
+  quantity      Int      @default(0)
+  categoryId    Int
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   updatedById Int?
   updatedBy   User?     @relation("UpdatedBy", fields: [updatedById], references: [id])
+  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
   sales    Sale[]
   restocks Restock[]
 
   @@index([name])
-  @@index([category])
+  @@index([categoryId])
   @@index([isActive, quantity])
+}
+
+model Category {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique @db.VarChar(100)
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  products  Product[]
 }
 
 model Sale {
@@ -108,7 +121,7 @@ model Restock {
 
   productId Int
   addedById Int
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Restrict)
   addedBy   User    @relation(fields: [addedById], references: [id])
 
   @@index([createdAt])

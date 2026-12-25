@@ -30,6 +30,9 @@ export class SalesService {
     });
 
     if (!product) throw new NotFoundException('Product not found');
+    if (!product.isActive) {
+      throw new BadRequestException('Inactive products cannot be sold');
+    }
     if (product.quantity < quantity) {
       throw new BadRequestException(
         `Stock too low. Only ${product.quantity} unit(s) available.`,
@@ -104,7 +107,9 @@ export class SalesService {
         ? {}
         : { soldById: user.id },
       include: {
-        product: { select: { id: true, name: true, category: true } },
+        product: {
+          select: { id: true, name: true, category: { select: { id: true, name: true } } },
+        },
         soldBy: { select: { id: true, name: true, username: true } },
       },
       orderBy: { createdAt: 'desc' },

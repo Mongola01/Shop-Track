@@ -1,85 +1,90 @@
-import { Controller, Get, Post, Patch, Param, Body, ParseIntPipe, Delete, UseGuards, Query, Req } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
-import { ProductsService } from './products.service';
-import { CreateProductDto } from './dto/create-product.dto';
-import { UpdateProductDto } from './dto/update-product.dto';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
-import { RolesGuard } from 'src/auth/guards/roles.guard';
-import { Roles } from 'src/auth/decorators/roles.decorator';
+import { PermissionsGuard } from 'src/auth/guards/permissions.guard';
+import { RequirePermissions } from 'src/auth/decorators/permissions.decorator';
+import { Permission } from 'src/auth/permissions/permissions';
+import { CreateProductDto } from './dto/create-product.dto';
+import { ProductsQueryDto } from './dto/products-query.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
+import { ProductsService } from './products.service';
 
 @ApiTags('products')
 @ApiBearerAuth()
 @Controller('products')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class ProductsController {
-  constructor(private readonly productsService: ProductsService) { }
+  constructor(private readonly productsService: ProductsService) {}
 
   @Get()
-  @Roles('Owner', 'Cashier')
-  @ApiOperation({ summary: 'Retrieve all products' })
-  @ApiQuery({ name: 'search', required: false, description: 'Search by name or category' })
-  @ApiQuery({ name: 'category', required: false, description: 'Filter by category' })
+  @RequirePermissions(Permission.PRODUCTS_VIEW)
+  @ApiOperation({ summary: 'Search and page catalogue items' })
+  @ApiQuery({ name: 'search', required: false, description: 'Search by item, SKU, or category' })
+  @ApiQuery({ name: 'categoryId', required: false, type: Number })
+  @ApiQuery({ name: 'category', required: false, description: 'Filter by category name' })
+  @ApiQuery({ name: 'isActive', required: false, type: Boolean })
   @ApiQuery({ name: 'page', required: false, type: Number })
-  @ApiQuery({ name: 'limit', required: false, type: Number })
-  @ApiResponse({ status: 200, description: 'Return all products.' })
-  findAll(
-    @Query('search') search?: string,
-    @Query('category') category?: string,
-    @Query('page') page?: number,
-    @Query('limit') limit?: number,
-  ) {
-    return this.productsService.findAll(search, category, page, limit);
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: '1–100; defaults to 20' })
+  findAll(@Query() query: ProductsQueryDto) {
+    return this.productsService.findAll(query);
   }
 
   @Get('low-stock')
-  @Roles('Owner', 'Cashier')
-  @ApiOperation({ summary: 'Get all products with stock at or below threshold (default: 5)' })
+  @RequirePermissions(Permission.PRODUCTS_VIEW)
+  @ApiOperation({ summary: 'Get active products with low stock' })
   @ApiQuery({ name: 'threshold', required: false, type: Number })
   findLowStock(@Query('threshold') threshold?: number) {
     return this.productsService.findLowStock(threshold ? Number(threshold) : 5);
   }
 
   @Get(':id')
-  @Roles('Owner', 'Cashier')
-  @ApiOperation({ summary: 'Get a product by ID' })
-  @ApiResponse({ status: 200, description: 'Return the product.' })
+  @RequirePermissions(Permission.PRODUCTS_VIEW)
+  @ApiOperation({ summary: 'Get a catalogue item by ID, including inactive items' })
   @ApiResponse({ status: 404, description: 'Product not found.' })
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.productsService.findOne(id);
   }
 
   @Post()
-  @Roles('Owner')
-  @ApiOperation({ summary: 'Create a new product' })
-  @ApiResponse({ status: 201, description: 'The product has been successfully created.' })
-  create(@Req() req: any, @Body() createProductDto: CreateProductDto) {
-    return this.productsService.create(createProductDto, req.user);
+  @RequirePermissions(Permission.PRODUCTS_CREATE)
+  @ApiOperation({ summary: 'Create a catalogue item' })
+  create(@Req() req: { user: { id: number } }, @Body() dto: CreateProductDto) {
+    return this.productsService.create(dto, req.user);
   }
 
   @Patch(':id')
-  @Roles('Owner')
-  @ApiOperation({ summary: 'Update a product details' })
-  @ApiResponse({ status: 200, description: 'The product has been successfully updated.' })
+  @RequirePermissions(Permission.PRODUCTS_UPDATE)
+  @ApiOperation({ summary: 'Update catalogue item details' })
   update(
-    @Req() req: any,
+    @Req() req: { user: { id: number } },
     @Param('id', ParseIntPipe) id: number,
-    @Body() updateProductDto: UpdateProductDto
+    @Body() dto: UpdateProductDto,
   ) {
-    return this.productsService.update(id, updateProductDto, req.user);
+    return this.productsService.update(id, dto, req.user);
   }
 
   @Patch(':id/deactivate')
-  @Roles('Owner')
-  @ApiOperation({ summary: 'Deactivate a product' })
-  @ApiResponse({ status: 200, description: 'The product has been disabled.' })
-  disable(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
+  @RequirePermissions(Permission.PRODUCTS_DELETE)
+  @ApiOperation({ summary: 'Deactivate a catalogue item' })
+  disable(@Req() req: { user: { id: number } }, @Param('id', ParseIntPipe) id: number) {
     return this.productsService.disable(id, req.user);
   }
 
   @Delete(':id')
-  @Roles('Owner')
-  @ApiOperation({ summary: 'Delete a product' })
-  @ApiResponse({ status: 200, description: 'The product has been deleted from database.' })
+  @RequirePermissions(Permission.PRODUCTS_DELETE)
+  @ApiOperation({ summary: 'Delete an item without sales or stock movement history' })
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.productsService.removeOne(id);
   }

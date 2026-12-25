@@ -97,6 +97,18 @@ describe('SalesService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
+    it('should reject sales for inactive products', async () => {
+      prisma.product.findUnique.mockResolvedValue({
+        ...mockProduct,
+        isActive: false,
+      });
+
+      await expect(
+        service.recordSale(mockUser, 1, 1),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
     it('should throw BadRequestException if insufficient stock', async () => {
       prisma.product.findUnique.mockResolvedValue({
         ...mockProduct,

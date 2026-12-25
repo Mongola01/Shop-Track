@@ -186,17 +186,25 @@ curl -X POST http://localhost:3000/api/v1/auth/login \
 | PATCH | `/api/v1/users/:id` | Admin | Update user details |
 | DELETE | `/api/v1/users/:id` | Admin | Delete user (last admin protected) |
 
-### Products Module (`products`) — Admin creates, All view
+### Catalogue Module (`products`, `categories`)
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| GET | `/api/v1/products` | Admin, Attendant | List products (search, category, pagination) |
-| GET | `/api/v1/products/low-stock` | Admin, Attendant | List products below stock threshold (default: 5) |
-| GET | `/api/v1/products/:id` | Admin, Attendant | Get product details by ID |
-| POST | `/api/v1/products` | Admin | Create new product |
-| PATCH | `/api/v1/products/:id` | Admin | Update product details |
-| PATCH | `/api/v1/products/:id/deactivate` | Admin | Soft-delete (deactivate) product |
-| DELETE | `/api/v1/products/:id` | Admin | Hard-delete product |
+| GET | `/api/v1/products` | `products:view` | Search/filter catalogue; `page` defaults to 1 and `limit` to 20 (max 100) |
+| GET | `/api/v1/products/low-stock` | `products:view` | List active products below stock threshold (default: 5) |
+| GET | `/api/v1/products/:id` | `products:view` | Get a product by ID, including inactive products |
+| POST | `/api/v1/products` | `products:create` | Create an item with `name`, `categoryId`, `unitOfMeasure`, and selling `price`; SKU, description, reorder level, and active status are optional |
+| PATCH | `/api/v1/products/:id` | `products:update` | Update catalogue item details |
+| PATCH | `/api/v1/products/:id/deactivate` | `products:delete` | Deactivate a product |
+| DELETE | `/api/v1/products/:id` | `products:delete` | Delete only if no sales or stock movement history exists |
+| GET | `/api/v1/categories` | `products:view` | List categories, including inactive records |
+| POST | `/api/v1/categories` | `products:create` | Create a category |
+| PATCH | `/api/v1/categories/:id` | `products:update` | Rename a category |
+| PATCH | `/api/v1/categories/:id/deactivate` | `products:delete` | Deactivate a category |
+
+Product listing accepts `search` (name, SKU, or category), `categoryId` or category-name filter, and `isActive=true|false`. Product and category lists both accept validated `page` and `limit` parameters (`page=1`, `limit=20` by default; `limit` max 100).
+
+The catalogue migration creates managed categories from existing product category values (blank values become **Uncategorized**) and preserves the existing products, sales, restocks, and stock quantities. Legacy product stock and cost fields remain available to the current sale/restock workflows.
 
 ### Sales Module (`sales`)
 
@@ -245,7 +253,8 @@ curl -X POST http://localhost:3000/api/v1/auth/login \
 | Model | Table | Description |
 |-------|-------|-------------|
 | **User** | `users` | Staff accounts with Admin/Attendant roles |
-| **Product** | `products` | Inventory items with price, cost, quantity tracking |
+| **Product** | `products` | Catalogue items with SKU, managed category, unit of measure, selling price, and active status |
+| **Category** | `categories` | Managed, deactivatable catalogue categories |
 | **Sale** | `sales` | Completed sale transactions |
 | **Restock** | `restocks` | Inventory replenishment records |
 | **Notification** | `notifications` | Email/in-app/push notification records |
@@ -266,7 +275,7 @@ curl -X POST http://localhost:3000/api/v1/auth/login \
 | `users` | `idx_users_email` | Fast email lookups |
 | `users` | `idx_users_reset_token_expiry` | Password reset token queries |
 | `products` | `idx_products_name` | Product name search |
-| `products` | `idx_products_category` | Category filtering |
+| `products` | `idx_products_category_id` | Category filtering |
 | `products` | `idx_products_active_quantity` | Low-stock queries |
 | `sales` | `idx_sales_created_at` | Time-range queries |
 | `restocks` | `idx_restock_created_at` | Time-range queries |
